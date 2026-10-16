@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>WPS MCP 管理</title>
+    <link rel="stylesheet" href="/admin/assets/app.css" />
+    <script type="module" src="/admin/assets/app.js"></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside id="sidebar" class="sidebar" aria-label="导航">
+        <div class="sidebar-top">
+          <div class="brand" aria-label="WPS MCP 管理">
+            <span class="brand-mark wps" aria-hidden="true">W</span>
+            <span class="brand-text">
+              <strong>WPS 云文档</strong>
+              <span>MCP 管理</span>
+            </span>
+          </div>
+          <button id="close-sidebar" class="icon-button sidebar-close" type="button" aria-label="关闭导航">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <nav class="nav" aria-label="页面">
+          <button id="nav-overview" class="nav-item" type="button" data-view="overview">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z" /></svg>
+            <span>概览</span>
+          </button>
+          <p class="nav-label">MCP 接入</p>
+          <div id="integration-list" class="nav-clients" aria-busy="true"></div>
+          <p class="nav-label">系统</p>
+          <button id="nav-audit" class="nav-item" type="button" data-view="audit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
+            <span>审计日志</span>
+          </button>
+          <button id="nav-security" class="nav-item" type="button" data-view="security">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11" /></svg>
+            <span>安全设置</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="account">
+            <span class="avatar" aria-hidden="true">A</span>
+            <span class="current-user">管理员</span>
+          </div>
+          <button id="logout" class="button button-ghost button-small" type="button">退出</button>
+        </div>
+      </aside>
+      <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+
+      <main class="main">
+        <header class="main-header">
+          <button id="open-sidebar" class="icon-button sidebar-open" type="button" aria-label="打开导航">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <h1 id="view-title">概览</h1>
+          <button id="refresh" class="button button-ghost button-small" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+            <span>刷新</span>
+          </button>
+        </header>
+
+        <div class="content">
+          <section id="view" class="view" aria-labelledby="view-title"></section>
+        </div>
+      </main>
+    </div>
+
+    <div id="app-status" class="toast" aria-live="polite" hidden></div>
+
+    <dialog id="confirm-dialog" class="dialog">
+      <form method="dialog">
+        <h2 id="confirm-title">确认操作</h2>
+        <p id="confirm-summary"></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-close>取消</button>
+          <button id="confirm-action" class="button button-primary" value="confirm">确认</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="prompt-dialog" class="dialog">
+      <form method="dialog">
+        <h2 id="prompt-title">重命名</h2>
+        <label class="field">
+          <span id="prompt-label" class="field-label">名称</span>
+          <input id="prompt-value" class="text-input" type="text" maxlength="60" spellcheck="false" />
+        </label>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-close>取消</button>
+          <button class="button button-primary" value="confirm">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="folder-dialog" class="dialog wide">
+      <form method="dialog">
+        <h2>选择允许写入的文件夹</h2>
+        <p id="folder-path" class="folder-path"></p>
+        <div id="folder-browser" class="folder-browser"></div>
+        <label class="field">
+          <span class="field-label">或直接填写文件夹 ID</span>
+          <input id="folder-manual" class="text-input" type="text" spellcheck="false" placeholder="文件夹 ID" />
+        </label>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-close>取消</button>
+          <button id="folder-pick-current" class="button button-secondary" type="button">选择当前文件夹</button>
+          <button class="button button-primary" value="manual">使用填写的 ID</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+# kdocs skill (test fixture)

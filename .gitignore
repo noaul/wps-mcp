@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+*.enc
+.config/kdocs-cli/
+kdocs_token
+admin_password_hash
+data/
+src/wps_mcp/kdocs_refs/
+# Local implementation notes may include deployment details.
+/docs/superpowers/

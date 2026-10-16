@@ -1,0 +1,21 @@
+services:
+  wps-mcp:
+    build:
+      context: .
+      args:
+        KDOCS_VERSION: "2.7.1"
+    image: wps-mcp:latest
+    container_name: wps-mcp
+    restart: unless-stopped
+    env_file: .env
+    # Only reachable from the host; expose publicly through Nginx/1Panel/宝塔 with HTTPS.
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

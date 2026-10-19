@@ -99,17 +99,24 @@
 
     <dialog id="folder-dialog" class="dialog wide">
       <form method="dialog">
-        <h2>选择允许写入的文件夹</h2>
-        <p id="folder-path" class="folder-path"></p>
+        <h2 id="folder-title">选择文件夹</h2>
+        <div class="folder-toolbar">
+          <p id="folder-path" class="folder-path"></p>
+          <button id="folder-select-all" class="button button-ghost button-small" type="button">全选</button>
+          <button id="folder-select-none" class="button button-ghost button-small" type="button">全不选</button>
+        </div>
         <div id="folder-browser" class="folder-browser"></div>
         <label class="field">
           <span class="field-label">或直接填写文件夹 ID</span>
-          <input id="folder-manual" class="text-input" type="text" spellcheck="false" placeholder="文件夹 ID" />
+          <span class="folder-manual">
+            <input id="folder-manual" class="text-input" type="text" spellcheck="false" placeholder="文件夹 ID" />
+            <button id="folder-manual-add" class="button button-secondary" type="button">添加</button>
+          </span>
         </label>
         <div class="dialog-actions">
+          <span id="folder-selected" class="muted folder-selected"></span>
           <button class="button button-secondary" type="button" data-close>取消</button>
-          <button id="folder-pick-current" class="button button-secondary" type="button">选择当前文件夹</button>
-          <button class="button button-primary" value="manual">使用填写的 ID</button>
+          <button id="folder-confirm" class="button button-primary" value="confirm">确定</button>
         </div>
       </form>
     </dialog>

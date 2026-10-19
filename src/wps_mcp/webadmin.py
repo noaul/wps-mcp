@@ -370,7 +370,7 @@ class AdminPortal:
             raise AccessError("网关未开启 OAuth")
         provider = body.get("provider")
         if provider not in DEFAULT_REDIRECTS:
-            raise AccessError("provider 只能是 chatgpt 或 claude")
+            raise AccessError("provider 只能是 " + "、".join(DEFAULT_REDIRECTS))
         redirect_uris = _redirects(body.get("redirect_uris") or DEFAULT_REDIRECTS[provider])
         client_id = f"{provider}-wps-{secrets.token_hex(3)}"
         secret = secrets.token_urlsafe(32)

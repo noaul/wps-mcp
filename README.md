@@ -1,6 +1,6 @@
 # wps-mcp：个人 WPS 云盘远程 MCP 网关
 
-把官方 [`kdocs-cli`](https://github.com/kdocs-app/kdocs-skill)（个人金山文档 / WPS 云文档）包装成一个**部署在你自己域名上的远程 MCP 服务**。ChatGPT 网页版、LobeHub、Codex、Claude、Cursor 等**任何支持 MCP 的客户端**都可以用它搜索、读取、新建和修改你云盘里的文档。
+把官方 [`kdocs-cli`](https://github.com/kdocs-app/kdocs-skill)（个人金山文档 / WPS 云文档）包装成一个**部署在你自己域名上的远程 MCP 服务**。ChatGPT 网页版、Gemini 网页版、LobeHub、Codex、Claude、Cursor 等**任何支持 MCP 的客户端**都可以用它搜索、读取、新建和修改你云盘里的文档。
 
 ```
 ChatGPT / Claude ──OAuth──┐
@@ -32,6 +32,7 @@ LobeHub / Codex / Cursor ─API Key─┤→ Nginx (HTTPS) → wps-mcp 容器 �
 |---|---|---|
 | ChatGPT 网页（Business/Enterprise/Edu，开发者模式） | `https://域名/mcp` | OAuth，弹出网关登录页 |
 | Claude.ai / Claude Desktop 自定义连接器 | `https://域名/mcp` | OAuth |
+| Gemini 网页版自定义关联应用 | `https://域名/mcp` | OAuth，可在 Additional settings 填 Client ID / Secret |
 | LobeHub（云端/自部署/桌面） | `https://域名/mcp` | API Key（Bearer） |
 | Codex CLI | `https://域名/mcp` | `bearer_token_env_var` |
 | Cursor / VS Code / Cherry Studio / Cline / Dify / n8n 等 | `https://域名/mcp` | 请求头 `Authorization: Bearer <Key>`，或 OAuth |
@@ -121,6 +122,14 @@ curl http://127.0.0.1:8787/healthz?deep=1    # 实际调用一次金山文档；
 3. 浏览器跳到授权确认页 → 网关登录页，输入网关密码。
 4. 写入类工具调用前 ChatGPT 会请求确认。删除、覆盖、公开分享默认被网关拒绝。
 
+### Gemini 网页版
+
+1. Gemini → 设置 → 已关联的应用（Connected Apps）→ 添加自定义应用（菜单名称以当前界面为准）。
+2. 在 **Connect to an MCP server** 对话框的 **MCP Server URL** 中填写 `https://域名/mcp`，必须使用 HTTPS。
+3. 如需手动配置，在管理控制台 `/admin` → **Gemini** → **新增凭据** 中填写 Gemini 实际提供的回调 URL 并创建凭据，将生成的 Client ID 和 Client Secret 填入 **Additional settings** 的同名字段。本项目暂不预填未经确认的 Gemini 回调地址，请勿使用 ChatGPT / Claude 的回调地址。
+4. 如 Gemini 支持自动注册，也可留空 Client ID / Client secret，点击 **Next**，按提示完成网关授权并输入网关密码。
+5. 连接后可在控制台的 **Gemini** 入口管理凭据、停用或调整权限；自动注册的凭据按「默认权限」获得初始权限。
+
 ### LobeHub
 
 设置 → 技能 / 插件 → 自定义 → 添加 MCP：
@@ -163,9 +172,9 @@ tool_timeout_sec = 180
 |---|---|
 | 概览 | WPS 授权状态、立即检测、**一键重新授权 WPS**、凭据数量、全局安全开关 |
 | API Key | 新建 Key（只显示一次，服务端只存 SHA-256）、重命名、启用/禁用、轮换、删除、编辑权限；`.env` 中配置的 Key 只读展示 |
-| OAuth 客户端 | ChatGPT、Claude 等客户端首次登录后自动登记，名称取自客户端注册信息；可启用/禁用（立即生效）、编辑权限、移除 |
+| OAuth 客户端 | ChatGPT、Claude、Gemini 等客户端首次登录后自动登记，名称取自客户端注册信息；可启用/禁用（立即生效）、编辑权限、移除 |
 | 默认策略 | 新 OAuth 客户端的初始权限，以及是否需要管理员手动启用后才能使用 |
-| 接入说明 | ChatGPT / LobeHub / Codex / Cursor / mcp-remote 的配置片段，可一键复制 |
+| 接入说明 | ChatGPT / Claude / Gemini 的 OAuth 配置步骤，以及 LobeHub / Codex / Cursor / mcp-remote 的配置片段，可一键复制 |
 | 审计日志 | 最近 300 条：工具调用、权限拒绝、管理操作 |
 
 **权限模型**（每个 Key 或 OAuth 客户端单独设置）：

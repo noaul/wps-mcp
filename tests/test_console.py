@@ -13,6 +13,7 @@ from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import ToolError
 
 from wps_mcp.access import AccessError, AccessStore, normalize_access, tool_allowed
+from wps_mcp.auth import detect_provider
 
 from .conftest import PASSWORD
 from .test_http import CLIENT_REDIRECT, _oauth_login, server  # noqa: F401  (fixture re-export)
@@ -203,23 +204,32 @@ async def test_console_wps_reauthorize(server, fake_cli, monkeypatch):
     assert fake_cli.store.read_text() == "good-token"
 
 
-async def test_managed_oauth_credentials(server):
+@pytest.mark.parametrize("provider, callback, alternate_callback", [
+    ("claude", "https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"),
+    # Synthetic callbacks: Gemini's actual callback must be supplied by the user.
+    ("gemini", "https://gemini.google.com/test-callback", "https://gemini.google.com/test-callback-2"),
+])
+async def test_managed_oauth_credentials(server, provider, callback, alternate_callback):
     base = server()
-    claude_cb = "https://claude.ai/api/mcp/auth_callback"
     async with console(base) as (http, csrf):
+        body = {"provider": provider, "name": f"工作 {provider}"}
+        if provider == "gemini":
+            missing = await http.post("/admin/api/oauth", headers=_h(csrf, base), json=body)
+            assert missing.status_code == 400 and "回调 URL" in missing.json()["error"]
+            body["redirect_uris"] = [callback]
         r = await http.post("/admin/api/oauth", headers=_h(csrf, base),
-                            json={"provider": "claude", "name": "工作 Claude"})
+                            json=body)
         assert r.status_code == 200, r.text
         client_id, secret = r.json()["client"]["client_id"], r.json()["client_secret"]
-        assert client_id.startswith("claude-wps-") and r.json()["client"]["redirect_uris"][0] == claude_cb
+        assert client_id.startswith(f"{provider}-wps-") and r.json()["client"]["redirect_uris"][0] == callback
         bad = await http.post("/admin/api/oauth", headers=_h(csrf, base),
-                              json={"provider": "claude", "name": "x", "redirect_uris": ["http://evil.example/cb"]})
+                              json={"provider": provider, "name": "x", "redirect_uris": ["http://evil.example/cb"]})
         assert bad.status_code == 400
 
         async def exchange(secret_value, basic=False):
-            r = await _oauth_login(base, PASSWORD, client_id=client_id, redirect=claude_cb)
+            r = await _oauth_login(base, PASSWORD, client_id=client_id, redirect=callback)
             q = parse_qs(urlparse(r.headers["location"]).query)
-            data = {"grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": claude_cb,
+            data = {"grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": callback,
                     "code_verifier": r.extensions["oauth"]["verifier"], "resource": f"{base}/mcp"}
             kwargs = {}
             if basic:
@@ -241,7 +251,7 @@ async def test_managed_oauth_credentials(server):
 
         creds = (await http.get("/admin/api/credentials")).json()["oauth"]
         rec = next(c for c in creds if c["client_id"] == client_id)
-        assert rec["provider"] == "claude" and rec["managed"] and rec["last_used_at"]
+        assert rec["provider"] == provider and rec["managed"] and rec["last_used_at"]
 
         # rotate -> old secret rejected, new accepted
         r = await http.post("/admin/api/oauth/rotate", headers=_h(csrf, base), json={"client_id": client_id})
@@ -251,11 +261,11 @@ async def test_managed_oauth_credentials(server):
 
         # callback URL change is enforced at /authorize
         r = await http.patch("/admin/api/oauth", headers=_h(csrf, base),
-                             json={"client_id": client_id, "redirect_uris": ["https://claude.com/api/mcp/auth_callback"]})
+                             json={"client_id": client_id, "redirect_uris": [alternate_callback]})
         assert r.status_code == 200
         async with httpx.AsyncClient() as h:
             r = await h.get(f"{base}/authorize", params={"response_type": "code", "client_id": client_id,
-                            "redirect_uri": claude_cb, "code_challenge": "x" * 43, "code_challenge_method": "S256"})
+                            "redirect_uri": callback, "code_challenge": "x" * 43, "code_challenge_method": "S256"})
         assert r.status_code == 400
 
         # delete removes the client from the OAuth server too
@@ -263,8 +273,32 @@ async def test_managed_oauth_credentials(server):
         assert r.status_code == 200
         async with httpx.AsyncClient() as h:
             r = await h.get(f"{base}/authorize", params={"response_type": "code", "client_id": client_id,
-                            "redirect_uri": "https://claude.com/api/mcp/auth_callback"})
+                            "redirect_uri": alternate_callback})
         assert r.status_code == 400
+
+
+@pytest.mark.parametrize("client_id, redirects, name, expected", [
+    ("registered-client", ["https://gemini.google.com/test-callback"], None, "gemini"),
+    ("https://gemini.google.com/client-metadata.json", [], None, "gemini"),
+    ("registered-client", [], "Gemini", "gemini"),
+    ("registered-client", ["https://gemini.google.com.evil.example/callback"], None, "other"),
+    ("registered-client", ["https://drive.google.com/callback"], None, "other"),
+])
+def test_gemini_provider_detection(client_id, redirects, name, expected):
+    assert detect_provider(client_id, redirects, name) == expected
+
+
+def test_existing_gemini_client_reclassified_without_changing_policy(tmp_path):
+    store = AccessStore(tmp_path / "access.json")
+    store.oauth_client("existing-client", "My Gemini", "other")
+    store.update_oauth("existing-client", name="Custom name", enabled=False,
+                       access={"mode": "capabilities", "capabilities": ["files.read"]})
+    previous = store.oauth_client("existing-client")
+
+    updated = store.oauth_client("existing-client", "Gemini", "gemini")
+    assert updated == dict(previous, provider="gemini")
+    assert AccessStore(tmp_path / "access.json").oauth_record("existing-client") == dict(updated, client_id="existing-client")
+    assert store.oauth_client("existing-client", provider="other") == updated
 
 
 async def test_dcr_client_provider_detection(server):

@@ -33,6 +33,7 @@ const SYSTEM_VIEWS = ["overview", "audit", "security"];
 const INTEGRATIONS = [
   { id: "chatgpt", label: "ChatGPT", kind: "oauth", initial: "G", creatable: true },
   { id: "claude", label: "Claude", kind: "oauth", initial: "C", creatable: true },
+  { id: "gemini", label: "Gemini", kind: "oauth", initial: "G", creatable: true },
   { id: "other", label: "其他 OAuth 客户端", kind: "oauth", initial: "O", creatable: false, hideEmpty: true },
   { id: "apikey", label: "API Key", kind: "apikey", initial: "K" },
 ];
@@ -81,7 +82,12 @@ const elements = {
   folderPath: $("#folder-path"),
   folderBrowser: $("#folder-browser"),
   folderManual: $("#folder-manual"),
-  folderPickCurrent: $("#folder-pick-current"),
+  folderManualAdd: $("#folder-manual-add"),
+  folderTitle: $("#folder-title"),
+  folderSelected: $("#folder-selected"),
+  folderConfirm: $("#folder-confirm"),
+  folderSelectAll: $("#folder-select-all"),
+  folderSelectNone: $("#folder-select-none"),
 };
 
 /* Utilities */
@@ -443,11 +449,74 @@ async function startWpsLogin() {
 
 /* Folder picker */
 
-function pickFolder() {
-  let current = "0";
+// Multi-select folder picker. Checked folders persist while browsing; the
+// promise resolves with the full selection, or null when cancelled.
+function pickFolders(title, initial) {
+  const selected = new Map(initial.map((f) => [f.id, { ...f }]));
   const parents = {};
-  let chosen = null;
+  let current = "0";
+  let listed = [];
+
+  function summarize() {
+    const names = [...selected.values()].map((f) => f.name || f.id);
+    elements.folderSelected.textContent = names.length
+      ? `已选 ${names.length} 个：${names.slice(0, 3).join("、")}${names.length > 3 ? " 等" : ""}`
+      : "尚未选择";
+    elements.folderSelected.title = names.join("\n");
+    elements.folderConfirm.textContent = names.length ? `确定（${names.length}）` : "确定";
+    elements.folderConfirm.disabled = false;
+    elements.folderSelectAll.disabled = !listed.length || listed.every((f) => selected.has(f.id));
+    elements.folderSelectNone.disabled = !names.length;
+  }
+
+  function syncChecks() {
+    for (const input of elements.folderBrowser.querySelectorAll("input[type=checkbox]")) {
+      input.checked = selected.has(input.dataset.id);
+    }
+    summarize();
+  }
+
+  function checkbox(folder, label) {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = selected.has(folder.id);
+    input.dataset.id = folder.id;
+    input.setAttribute("aria-label", `选择 ${label}`);
+    input.addEventListener("change", () => {
+      if (input.checked) selected.set(folder.id, folder);
+      else selected.delete(folder.id);
+      summarize();
+    });
+    return input;
+  }
+
+  function folderRow(folder, { openable = true, title } = {}) {
+    const label = title || folder.name || folder.id;
+    const node = el("label", "row folder-row");
+    const main = el("div", "row-main");
+    if (openable) {
+      const open = el("button", "link-button", label);
+      open.type = "button";
+      open.title = "打开文件夹";
+      open.addEventListener("click", (event) => {
+        event.preventDefault();
+        load(folder.id);
+      });
+      main.append(open);
+    } else appendText(main, "span", "row-title", label);
+    appendText(main, "span", "row-value", folder.id);
+    node.append(checkbox(folder, label), icon(ICONS.folder), main);
+    if (openable) {
+      const chevron = el("span", "chevron");
+      chevron.append(icon(ICONS.chevron));
+      node.append(chevron);
+    }
+    return node;
+  }
+
   async function load(parent) {
+    listed = [];
+    summarize();
     elements.folderBrowser.replaceChildren(row("加载中…"));
     try {
       const data = await request(`/admin/api/folders?parent=${encodeURIComponent(parent)}`);
@@ -457,49 +526,57 @@ function pickFolder() {
         parent === "0" ? "我的云文档（根目录）" : `当前：${data.parent?.name || parent}`;
       const rows = [];
       if (parent !== "0") {
-        const up = button("上一级", "ghost", () => load(parents[parent]?.parent_id || "0"), ICONS.up);
-        up.classList.add("button-small");
-        rows.push(row("..", "", up));
+        const up = smallButton("上一级", "ghost", () => load(parents[parent]?.parent_id || "0"), ICONS.up);
+        const here = { id: parent, name: data.parent?.name || "" };
+        const self = folderRow(here, { openable: false, title: `当前文件夹：${here.name || parent}` });
+        self.append(up);
+        self.classList.add("folder-current");
+        rows.push(self);
       }
-      for (const folder of data.folders) {
-        const node = el("div", "row");
-        const main = el("div", "row-main");
-        const open = el("button", "link-button", folder.name || folder.id);
-        open.type = "button";
-        open.addEventListener("click", () => load(folder.id));
-        main.append(open);
-        appendText(main, "span", "row-value", folder.id);
-        const pick = smallButton("选择", "secondary", () => {
-          chosen = { id: folder.id, name: folder.name || "" };
-          elements.folderDialog.close("picked");
-        });
-        node.append(icon(ICONS.folder), main, pick);
-        rows.push(node);
-      }
+      listed = data.folders.map((folder) => ({ id: folder.id, name: folder.name || "" }));
+      for (const folder of listed) rows.push(folderRow(folder));
       if (!data.folders.length) rows.push(row("没有子文件夹", ""));
       elements.folderBrowser.replaceChildren(...rows);
+      summarize();
     } catch (error) {
       elements.folderBrowser.replaceChildren(row("无法列出文件夹", `${error.message}；可直接填写文件夹 ID`));
     }
   }
-  elements.folderManual.value = "";
-  elements.folderPickCurrent.onclick = () => {
-    if (current === "0") return showStatus("不能选择根目录", true);
-    chosen = { id: current, name: parents[current]?.name || "" };
-    elements.folderDialog.close("picked");
+
+  function addManual() {
+    const id = elements.folderManual.value.trim();
+    if (!id) return;
+    if (!selected.has(id)) selected.set(id, { id, name: "" });
+    elements.folderManual.value = "";
+    summarize();
+    showStatus("已添加文件夹 ID");
+  }
+
+  elements.folderSelectAll.onclick = () => {
+    for (const folder of listed) selected.set(folder.id, folder);
+    syncChecks();
   };
+  elements.folderSelectNone.onclick = () => {
+    selected.clear();
+    syncChecks();
+  };
+  elements.folderTitle.textContent = title;
+  elements.folderManual.value = "";
+  elements.folderManualAdd.onclick = addManual;
+  elements.folderManual.onkeydown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      addManual();
+    }
+  };
+  summarize();
   elements.folderDialog.returnValue = "";
   elements.folderDialog.showModal();
-  load("0");
+  load(current);
   return new Promise((resolve) => {
     elements.folderDialog.addEventListener(
       "close",
-      () => {
-        const value = elements.folderDialog.returnValue;
-        if (value === "manual" && elements.folderManual.value.trim()) {
-          resolve({ id: elements.folderManual.value.trim(), name: "" });
-        } else resolve(value === "picked" ? chosen : null);
-      },
+      () => resolve(elements.folderDialog.returnValue === "confirm" ? [...selected.values()] : null),
       { once: true },
     );
   });
@@ -883,6 +960,15 @@ function renderConfigBlock(secret, note) {
 }
 
 function oauthSteps(integration) {
+  if (integration.id === "gemini") {
+    return [
+      "Gemini 网页版 → 设置 → 已关联的应用（Connected Apps）→ 添加自定义应用（菜单名称以当前界面为准）",
+      "在「Connect to an MCP server」中，将上方 HTTPS 地址填入「MCP Server URL」",
+      "如需手动配置：在本页「新增凭据」中填写 Gemini 实际提供的回调 URL 并创建凭据，再将 Client ID 与 Client Secret 填入「Additional settings」的同名字段；不要使用 ChatGPT 或 Claude 的回调地址",
+      "如 Gemini 支持自动注册，可留空 Client ID 和 Client secret 后点击 Next；连接后凭据会自动出现在本页，按「默认权限」获得初始权限",
+      "跳转到网关后确认授权并输入网关密码，返回 Gemini 完成连接；可在凭据页配置能力与目录范围",
+    ];
+  }
   if (integration.id === "chatgpt") {
     return [
       "ChatGPT → 设置 → 应用（Apps）→ 高级设置中开启开发者模式（工作区需管理员允许）",
@@ -951,7 +1037,7 @@ function renderConnectionTab(parent, integration) {
         valueRow("Registration URL（DCR）", o.oauth.register, true),
       );
       const defaults = o.oauth.default_redirects[integration.id];
-      if (defaults) body.append(valueRow("默认回调 URL", defaults.join("\n"), true));
+      if (defaults?.length) body.append(valueRow("默认回调 URL", defaults.join("\n"), true));
     } else {
       if (o.sse_url) body.append(valueRow("SSE 地址（旧客户端）", o.sse_url, true));
       const configRow = el("div", "row row-block");
@@ -1197,12 +1283,12 @@ function renderDirectoryScope(parent, idPrefix, draft, direction) {
     }
     body.append(
       row(
-        folders.length ? "添加更多文件夹" : "尚未选择文件夹",
-        "包含所选文件夹的全部子文件夹",
-        button("添加文件夹", "secondary", async () => {
-          const folder = await pickFolder();
-          if (folder && !folders.some(({ id }) => id === folder.id)) {
-            folders.push(folder);
+        folders.length ? `已选择 ${folders.length} 个文件夹` : "尚未选择文件夹",
+        "可一次勾选多个；包含所选文件夹的全部子文件夹",
+        button(folders.length ? "修改选择" : "选择文件夹", "secondary", async () => {
+          const picked = await pickFolders(reading ? "选择可读目录" : "选择可写目录", folders);
+          if (picked) {
+            folders.splice(0, folders.length, ...picked);
             render();
           }
         }, ICONS.plus),
@@ -1295,9 +1381,13 @@ function renderNewTab(parent, integration) {
     redirect.type = "text";
     redirect.required = true;
     redirect.spellcheck = false;
-    redirect.value = (state.overview.oauth.default_redirects[integration.id] || []).join(" ");
+    const defaults = state.overview.oauth.default_redirects[integration.id] || [];
+    redirect.value = defaults.join(" ");
+    if (!defaults.length) redirect.placeholder = "填写客户端实际提供的 HTTPS 回调 URL";
     redirectField.append(redirect);
-    appendText(redirectField, "span", "field-hint", `${integration.label} 的默认回调地址；多个用空格分隔，创建后也可修改`);
+    appendText(redirectField, "span", "field-hint", defaults.length
+      ? `${integration.label} 的默认回调地址；多个用空格分隔，创建后也可修改`
+      : `请填写 ${integration.label} 实际提供的回调地址，必须完全一致；多个用空格分隔，创建后也可修改`);
     form.append(redirectField);
   }
   const actions = el("div", "form-actions");
@@ -1383,7 +1473,7 @@ function renderIntegration(view, integration) {
   if (state.tab === "connection") return renderConnectionTab(panel, integration);
   if (state.tab === "new") return renderNewTab(panel, integration);
   if (state.tab === "defaults") {
-    appendText(panel, "div", "callout", "默认权限适用于所有自动注册（未使用预创建凭据）的 OAuth 客户端，包括 ChatGPT、Claude 和其他客户端；只影响之后首次连接的客户端。");
+    appendText(panel, "div", "callout", "默认权限适用于所有自动注册（未使用预创建凭据）的 OAuth 客户端，包括 ChatGPT、Claude、Gemini 和其他客户端；只影响之后首次连接的客户端。");
     return renderDefaultsTab(panel);
   }
   const credential = integration.credentials.find(({ id }) => id === state.tab);

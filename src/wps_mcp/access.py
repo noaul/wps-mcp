@@ -254,7 +254,9 @@ class AccessStore:
                 if name and record.get("name") == client_id:
                     record["name"] = name[:120]
                     changed = True
-                if provider and not record.get("provider"):
+                if provider and (not record.get("provider") or (
+                    record.get("provider") == "other" and provider != "other" and not record.get("managed")
+                )):
                     record["provider"] = provider
                     changed = True
                 if record.get("first_seen") is None:

@@ -36,9 +36,14 @@ async def test_console_saves_read_write_folders_independently(server, fake_cli):
                 for title, folder in [('可读目录', 'Readable'), ('可写目录', 'Writable')]:
                     section = page.locator('section.group').filter(has=page.get_by_role('heading', name=title, exact=True))
                     await section.get_by_text('指定文件夹', exact=True).click(timeout=3000)
-                    await section.get_by_role('button', name='添加文件夹', exact=True).click()
+                    await section.get_by_role('button', name='选择文件夹', exact=True).click()
+                    await page.locator('#folder-select-all').click()
+                    assert await page.locator('#folder-confirm').inner_text() == '确定（2）'
+                    await page.locator('#folder-select-none').click()
+                    assert await page.locator('#folder-confirm').inner_text() == '确定'
                     folder_row = page.locator('#folder-browser .row').filter(has_text=folder)
-                    await folder_row.get_by_role('button', name='选择', exact=True).click()
+                    await folder_row.get_by_role('checkbox').check()
+                    await page.locator('#folder-confirm').click()
                 await page.get_by_role('button', name='应用权限', exact=True).click()
                 await page.get_by_role('button', name='确认应用', exact=True).click()
                 await page.get_by_text('权限已应用，立即生效', exact=True).wait_for()

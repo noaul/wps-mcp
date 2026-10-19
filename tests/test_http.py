@@ -216,3 +216,18 @@ async def test_deep_healthz(server, fake_cli):
     async with httpx.AsyncClient() as http:
         r = await http.get(f"{base}/healthz", params={"deep": "1"})
         assert r.status_code == 200 and r.json()["kdocs_ok"] is True
+
+
+async def test_stale_session_id_is_not_rejected(server):
+    """Clients such as LobeHub keep a cached Mcp-Session-Id across gateway
+    restarts and idle periods and do not re-initialize on 404. The gateway is
+    stateless, so a stale id must not produce "Session not found"."""
+    base = server()
+    headers = {"authorization": f"Bearer {API_KEY}", "accept": "application/json, text/event-stream",
+               "content-type": "application/json", "mcp-protocol-version": "2025-06-18",
+               "mcp-session-id": "stale-session-from-before-a-restart"}
+    async with httpx.AsyncClient() as http:
+        r = await http.post(f"{base}/mcp", headers=headers,
+                            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+    assert r.status_code == 200, r.text
+    assert "Session not found" not in r.text and "read_document" in r.text

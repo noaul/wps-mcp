@@ -47,10 +47,13 @@ _token_basic_auth: contextvars.ContextVar[bool] = contextvars.ContextVar("wps_to
 PROVIDER_HOSTS = {
     "chatgpt": ("chatgpt.com", "openai.com"),
     "claude": ("claude.ai", "claude.com", "anthropic.com"),
+    "gemini": ("gemini.google.com",),
 }
 DEFAULT_REDIRECTS = {
     "chatgpt": ["https://chatgpt.com/connector_platform_oauth_redirect"],
     "claude": ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"],
+    # No verified default: pre-created Gemini clients must supply their callback.
+    "gemini": [],
 }
 
 
@@ -64,6 +67,8 @@ def detect_provider(client_id: str, redirect_uris: list[str], name: str | None) 
         return "chatgpt"
     if "claude" in lowered:
         return "claude"
+    if "gemini" in lowered:
+        return "gemini"
     return "other"
 
 

@@ -156,7 +156,11 @@ def create_app(settings: Settings | None = None):
             if isinstance(r, (Route, Mount)) and not r.path.startswith("/.well-known/")
         ]
 
-    app = mcp.http_app(path=settings.mcp_path, transport="http", stateless_http=False, **http_kwargs)
+    # Stateless: every request carries its own credentials and nothing is kept
+    # per session. Stateful sessions expire (idle timeout, restarts) and some
+    # clients (LobeHub) keep sending the dead Mcp-Session-Id instead of
+    # re-initializing, which surfaces as "Session not found".
+    app = mcp.http_app(path=settings.mcp_path, transport="http", stateless_http=True, **http_kwargs)
     known = {getattr(r, "path", None) for r in app.router.routes}
     app.router.routes.extend(r for r in sse_routes if r.path not in known)
 

@@ -11,6 +11,14 @@ const CONFIG_FORMATS = [
 
 const EXAMPLE_KEY = "wpsk_xxxxxxxxxxxxxxxx";
 const AUDIT_LIMIT = 300;
+const THEME_STORAGE_KEY = "wps-mcp-theme";
+
+const AUDIT_FILTERS = [
+  ["all", "全部"],
+  ["mcp", "MCP 调用"],
+  ["admin", "管理操作"],
+  ["failed", "仅失败"],
+];
 
 const ICONS = {
   copy: "M9 9h10v10H9zM5 15V5h10",
@@ -26,6 +34,11 @@ const ICONS = {
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
   up: "M12 19V5M5 12l7-7 7 7",
   lock: "M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11",
+  activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+  cloud: "M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z",
+  clock: "M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
+  sun: "M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
 };
 
 const SYSTEM_VIEWS = ["overview", "audit", "security"];
@@ -33,7 +46,7 @@ const SYSTEM_VIEWS = ["overview", "audit", "security"];
 const INTEGRATIONS = [
   { id: "chatgpt", label: "ChatGPT", kind: "oauth", initial: "G", creatable: true },
   { id: "claude", label: "Claude", kind: "oauth", initial: "C", creatable: true },
-  { id: "gemini", label: "Gemini", kind: "oauth", initial: "G", creatable: true },
+  { id: "gemini", label: "Gemini", kind: "oauth", initial: "✦", creatable: true },
   { id: "other", label: "其他 OAuth 客户端", kind: "oauth", initial: "O", creatable: false, hideEmpty: true },
   { id: "apikey", label: "API Key", kind: "apikey", initial: "K" },
 ];
@@ -50,6 +63,8 @@ const state = {
   revealed: new Map(),
   configFormat: "http",
   connectionExpanded: false,
+  auditFilter: "all",
+  auditSearch: "",
   pendingAction: null,
   pendingCancel: null,
   pollTimer: null,
@@ -64,9 +79,16 @@ const elements = {
   navSecurity: $("#nav-security"),
   refresh: $("#refresh"),
   title: $("#view-title"),
+  desc: $("#view-desc"),
+  syncTime: $("#sync-time"),
   view: $("#view"),
   toast: $("#app-status"),
   logout: $("#logout"),
+  themeToggle: $("#theme-toggle"),
+  themeIcon: $("#theme-icon"),
+  themeLabel: $("#theme-label"),
+  sidebarDot: $("#sidebar-wps-dot"),
+  sidebarLabel: $("#sidebar-wps-label"),
   openSidebar: $("#open-sidebar"),
   closeSidebar: $("#close-sidebar"),
   scrim: $("#sidebar-scrim"),
@@ -89,6 +111,40 @@ const elements = {
   folderSelectAll: $("#folder-select-all"),
   folderSelectNone: $("#folder-select-none"),
 };
+
+function getInitialTheme() {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // Ignore storage errors.
+  }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(mode, persist = false) {
+  document.documentElement.setAttribute("data-theme", mode);
+  if (persist) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  const dark = mode === "dark";
+  if (elements.themeIcon) {
+    const path = elements.themeIcon.querySelector("path");
+    if (path) path.setAttribute("d", dark ? ICONS.sun : ICONS.moon);
+  }
+  if (elements.themeLabel) {
+    elements.themeLabel.textContent = dark ? "切换浅色主题" : "切换深色主题";
+  }
+  if (elements.themeToggle) {
+    elements.themeToggle.setAttribute("aria-label", dark ? "切换浅色主题" : "切换深色主题");
+  }
+}
+
+applyTheme(getInitialTheme());
 
 /* Utilities */
 
@@ -636,53 +692,89 @@ function renderNav() {
   elements.list.setAttribute("aria-busy", "false");
 }
 
+function renderSidebarStatus() {
+  const ok = state.overview?.kdocs?.ok;
+  if (elements.sidebarDot) {
+    elements.sidebarDot.className = `status-dot ${ok ? "on" : ok === false ? "off" : "warn"}`;
+  }
+  if (elements.sidebarLabel) {
+    elements.sidebarLabel.textContent = ok ? "WPS 云文档已连接" : ok === false ? "WPS 需要重新授权" : "WPS 状态未检测";
+  }
+}
+
 /* Overview */
 
 function renderOverview(view) {
   const o = state.overview;
   const all = integrations().flatMap(({ credentials }) => credentials);
   const enabled = all.filter(({ enabled }) => enabled).length;
-
-  const stats = el("div", "stat-grid");
-  const stat = (label, value, text = false) => {
-    const node = el("div", "stat");
-    appendText(node, "span", "stat-label", label);
-    appendText(node, "strong", text ? "stat-text" : "", value);
-    stats.append(node);
-  };
-  const since = Date.now() / 1000 - 86400;
-  const calls = state.audit.filter((e) => !e.tool.startsWith("admin.") && e.ts >= since);
-  const saturated = state.audit.length >= AUDIT_LIMIT && state.audit.at(-1).ts >= since;
-  stat("已启用凭据", `${enabled} / ${all.length}`);
-  stat("WPS 连接", o.kdocs.ok ? "正常" : o.kdocs.ok === false ? "异常" : "未检测", true);
-  stat("近 24 小时调用", `${calls.length}${saturated ? "+" : ""}`);
-  view.append(stats);
-
-  // Service status
-  const service = group("服务状态", `检测于 ${formatDate(o.kdocs.checked_at)}`);
-  service.body.append(row("MCP 网关", `统一入口 ${o.mcp_url}`, badge("正常", "ok")));
   const login = o.wps_login;
-  const wpsActions = el("div", "row-actions");
-  const check = smallButton("立即检测", "secondary", () =>
-    withBusy(check, "检测中…", async () => {
+
+  // Status & endpoint strip
+  const strip = el("section", "card status-strip");
+  const stripLeft = el("div", "status-strip-left");
+  const badges = el("div", "status-badges");
+  const gwBadge = el("span", "badge ok");
+  gwBadge.append(el("span", "status-dot on"), document.createTextNode("MCP 网关运行中"));
+  const wpsBadge = el("span", `badge ${o.kdocs.ok ? "ok" : o.kdocs.ok === false ? "off" : "warn"}`);
+  wpsBadge.append(
+    el("span", `status-dot ${o.kdocs.ok ? "on" : o.kdocs.ok === false ? "off" : "warn"}`),
+    document.createTextNode(o.kdocs.ok ? "WPS 云文档已授权" : o.kdocs.ok === false ? "WPS 授权异常" : "WPS 未检测"),
+  );
+  badges.append(gwBadge, wpsBadge);
+  if (o.global_policy?.allow_destructive) badges.append(badge("删除/覆盖：已允许", "warn"));
+  const endpointLine = el("div", "endpoint-inline");
+  appendText(endpointLine, "span", "endpoint-label", "服务地址");
+  appendText(endpointLine, "code", "endpoint-value", o.mcp_url);
+  endpointLine.append(smallButton("复制", "ghost", () => copyText(o.mcp_url, "MCP 地址"), ICONS.copy));
+  stripLeft.append(badges, endpointLine);
+
+  const stripActions = el("div", "status-strip-actions");
+  const quickCheck = smallButton("立即检测", "secondary", () =>
+    withBusy(quickCheck, "检测中…", async () => {
       await request("/admin/api/overview?check=1");
       await loadAll();
       showStatus("已检测");
     }),
   );
-  const reauth = smallButton("重新授权", "primary", () => withBusy(reauth, "启动中…", startWpsLogin));
-  reauth.disabled = Boolean(login && !login.done);
-  wpsActions.append(check, reauth);
-  service.body.append(
-    row(
-      "WPS 云文档",
-      `${o.kdocs.ok ? "已授权" : o.kdocs.error || "尚未授权"} · token 来源 ${o.token_source}`,
-      o.kdocs.ok ? badge("可用", "ok") : badge("不可用", "off"),
-      "wrap-mobile",
-    ),
+  const quickReauth = smallButton("重新授权", "primary", () => withBusy(quickReauth, "启动中…", startWpsLogin));
+  quickReauth.disabled = Boolean(login && !login.done);
+  stripActions.append(quickCheck, quickReauth);
+  strip.append(stripLeft, stripActions);
+  view.append(strip);
+
+  const stats = el("div", "stat-grid");
+  const stat = (label, value, meta, iconPath, { text = false, tone = "" } = {}) => {
+    const node = el("div", "stat");
+    const head = el("div", "stat-head");
+    appendText(head, "span", "stat-label", label);
+    head.append(icon(iconPath));
+    const val = appendText(node, "strong", `${text ? "stat-text" : "num"}${tone ? ` tone-${tone}` : ""}`.trim(), value);
+    node.prepend(head);
+    appendText(node, "span", "stat-meta", meta);
+    stats.append(node);
+    return val;
+  };
+  const since = Date.now() / 1000 - 86400;
+  const calls = state.audit.filter((e) => !e.tool.startsWith("admin.") && e.ts >= since);
+  const failedCalls = calls.filter((e) => !e.ok).length;
+  const saturated = state.audit.length >= AUDIT_LIMIT && state.audit.at(-1).ts >= since;
+  stat("已启用凭据", `${enabled} / ${all.length}`, "OAuth 客户端与 API Key", ICONS.key);
+  stat(
+    "WPS 连接",
+    o.kdocs.ok ? "正常" : o.kdocs.ok === false ? "异常" : "未检测",
+    `Token 来源：${o.token_source}`,
+    ICONS.cloud,
+    { text: true, tone: o.kdocs.ok ? "ok" : o.kdocs.ok === false ? "off" : "" },
   );
-  service.body.append(row("授权操作", "通过官方 kdocs-cli 浏览器授权；token 过期时在此续期", wpsActions, "wrap-mobile"));
-  view.append(service.section);
+  stat(
+    "近 24 小时调用",
+    `${calls.length}${saturated ? "+" : ""}`,
+    failedCalls ? `其中 ${failedCalls} 次失败` : "全部工具调用正常",
+    ICONS.activity,
+  );
+  stat("审计记录", String(state.audit.length), `保留最近 ${AUDIT_LIMIT} 条调用与变更`, ICONS.clock);
+  view.append(stats);
 
   if (o.env_token_set) {
     appendText(view, "div", "callout warning", ".env 中设置了 WPS_MCP_KDOCS_TOKEN，它的优先级高于网页授权结果；使用网页授权请删除该变量并重启。");
@@ -711,8 +803,12 @@ function renderOverview(view) {
     appendText(view, "div", "callout warning", `上次授权未完成：${login.message || "已取消或超时"}`);
   }
 
+  const grid = el("div", "overview-grid");
+  const leftCol = el("div", "overview-col");
+  const rightCol = el("div", "overview-col");
+
   // Integrations
-  const clients = group("接入方式", "每个凭据单独配置权限与写入范围");
+  const clients = group("接入方式", "每个凭据单独配置权限与目录范围");
   for (const integration of integrations()) {
     const node = el("div", "row clickable");
     node.tabIndex = 0;
@@ -738,7 +834,32 @@ function renderOverview(view) {
     });
     clients.body.append(node);
   }
-  view.append(clients.section);
+  leftCol.append(clients.section);
+
+  // Service status
+  const service = group("服务状态", `检测于 ${formatDate(o.kdocs.checked_at)}`);
+  service.body.append(row("MCP 网关", `统一入口 ${o.mcp_url}`, badge("正常", "ok")));
+  const wpsActions = el("div", "row-actions");
+  const check = smallButton("立即检测", "secondary", () =>
+    withBusy(check, "检测中…", async () => {
+      await request("/admin/api/overview?check=1");
+      await loadAll();
+      showStatus("已检测");
+    }),
+  );
+  const reauth = smallButton("重新授权", "primary", () => withBusy(reauth, "启动中…", startWpsLogin));
+  reauth.disabled = Boolean(login && !login.done);
+  wpsActions.append(check, reauth);
+  service.body.append(
+    row(
+      "WPS 云文档",
+      `${o.kdocs.ok ? "已授权" : o.kdocs.error || "尚未授权"} · token 来源 ${o.token_source}`,
+      o.kdocs.ok ? badge("可用", "ok") : badge("不可用", "off"),
+      "wrap-mobile",
+    ),
+  );
+  service.body.append(row("授权操作", "通过官方 kdocs-cli 浏览器授权；token 过期时在此续期", wpsActions, "wrap-mobile"));
+  leftCol.append(service.section);
 
   // Global policy
   const policy = group("全局安全开关", "服务器 .env 配置，对所有凭据生效");
@@ -748,12 +869,12 @@ function renderOverview(view) {
     row("全局写入目录", g.write_root_folder_ids.length ? g.write_root_folder_ids.join(", ") : "不限制", null),
     row("删除 / 覆盖类操作", "kdocs_call 中的删除、关闭、覆盖类调用", g.allow_destructive ? badge("允许", "warn") : badge("禁止", "ok")),
     row("公开分享", "scope=anyone 的分享链接", g.allow_public_share ? badge("允许", "warn") : badge("禁止", "ok")),
-    row("通用调用 kdocs_call", "高级能力的总开关", g.generic_call ? badge("开启") : badge("关闭")),
+    row("通用调用 kdocs_call", "高级能力的总开关", g.generic_call ? badge("开启", "info") : badge("关闭")),
   );
-  view.append(policy.section);
+  rightCol.append(policy.section);
 
   // Recent changes
-  const audit = group("变更记录");
+  const audit = group("变更记录", "最近 12 条管理操作");
   const list = el("ol", "group-body audit-list");
   audit.body.replaceWith(list);
   const changes = state.audit.filter((e) => e.tool.startsWith("admin.")).slice(0, 12);
@@ -767,10 +888,13 @@ function renderOverview(view) {
     const main = el("div", "row-main");
     appendText(main, "span", "row-title", auditLabel(record));
     appendText(main, "span", "row-description", auditDetail(record));
-    item.append(main, el("span", "muted", formatDate(record.ts)));
+    item.append(main, el("span", "muted num", formatDate(record.ts)));
     list.append(item);
   }
-  view.append(audit.section);
+  rightCol.append(audit.section);
+
+  grid.append(leftCol, rightCol);
+  view.append(grid);
 }
 
 const AUDIT_LABELS = {
@@ -806,22 +930,66 @@ function auditDetail(record) {
 /* Audit view */
 
 function renderAudit(view) {
+  const toolbar = el("div", "audit-toolbar");
+  const filters = el("div", "segmented-control");
+  for (const [value, label] of AUDIT_FILTERS) {
+    filters.append(
+      createSegment("audit-filter", value, label, state.auditFilter === value, false, () => {
+        state.auditFilter = value;
+        renderAuditRows();
+      }),
+    );
+  }
+  const search = el("input", "text-input audit-search");
+  search.type = "search";
+  search.placeholder = "搜索工具名、调用方或参数…";
+  search.value = state.auditSearch;
+  search.setAttribute("aria-label", "搜索审计日志");
+  search.addEventListener("input", () => {
+    state.auditSearch = search.value;
+    renderAuditRows();
+  });
+  toolbar.append(filters, search);
+  view.append(toolbar);
+
   const { section, body } = group("审计日志", `最近 ${AUDIT_LIMIT} 条 · 不记录文档正文和 token`);
   section.classList.add("audit-table");
-  if (!state.audit.length) body.append(row("暂无记录", ""));
-  for (const e of state.audit) {
-    const params = Object.entries(e.params || {})
-      .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
-      .join("  ");
-    const node = row(
-      e.tool.startsWith("admin.") ? auditLabel(e) : e.tool,
-      `${formatDate(e.ts)} · ${e.caller}${e.error ? ` · ${e.error}` : ""}`,
-      e.ok ? badge("成功", "ok") : badge("失败", "off"),
-      "wrap-mobile",
-    );
-    if (params) appendText(node.querySelector(".row-main"), "span", "row-value", params);
-    body.append(node);
+  const noteEl = section.querySelector(".group-heading .muted");
+
+  function renderAuditRows() {
+    body.replaceChildren();
+    const query = state.auditSearch.trim().toLowerCase();
+    const items = state.audit.filter((e) => {
+      if (state.auditFilter === "mcp" && e.tool.startsWith("admin.")) return false;
+      if (state.auditFilter === "admin" && !e.tool.startsWith("admin.")) return false;
+      if (state.auditFilter === "failed" && e.ok) return false;
+      if (!query) return true;
+      const haystack = `${e.tool} ${auditLabel(e)} ${e.caller || ""} ${e.error || ""} ${JSON.stringify(e.params || {})}`.toLowerCase();
+      return haystack.includes(query);
+    });
+    if (noteEl) {
+      noteEl.textContent = `显示 ${items.length} / ${state.audit.length} 条 · 不记录文档正文和 token`;
+    }
+    if (!items.length) {
+      body.append(row("暂无匹配记录", query ? "可清空筛选条件查看全部日志" : ""));
+      return;
+    }
+    for (const e of items) {
+      const params = Object.entries(e.params || {})
+        .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
+        .join("  ");
+      const node = row(
+        e.tool.startsWith("admin.") ? auditLabel(e) : e.tool,
+        `${formatDate(e.ts)} · ${e.caller}${e.error ? ` · ${e.error}` : ""}`,
+        e.ok ? badge("成功", "ok") : badge("失败", "off"),
+        "wrap-mobile",
+      );
+      if (params) appendText(node.querySelector(".row-main"), "span", "row-value", params);
+      body.append(node);
+    }
   }
+
+  renderAuditRows();
   view.append(section);
 }
 
@@ -1495,26 +1663,33 @@ function renderIntegration(view, integration) {
 
 function render() {
   renderNav();
+  renderSidebarStatus();
   const view = elements.view;
   view.replaceChildren();
   view.classList.remove("integration-view");
   const integration = currentIntegration();
   if (integration) {
     view.classList.add("integration-view");
-    elements.title.textContent = "MCP 接入";
+    elements.title.textContent = integration.label;
+    if (elements.desc) {
+      elements.desc.textContent = `${integration.kind === "oauth" ? "OAuth 2.1 客户端" : "Bearer API Key"} · 能力与读写目录范围控制`;
+    }
     document.title = `${integration.label} · WPS MCP 管理`;
     renderIntegration(view, integration);
   } else if (state.view === "security") {
     elements.title.textContent = "安全设置";
+    if (elements.desc) elements.desc.textContent = "网关管理密码与当前登录会话";
     document.title = "安全设置 · WPS MCP 管理";
     renderSecurity(view);
   } else if (state.view === "audit") {
     elements.title.textContent = "审计日志";
+    if (elements.desc) elements.desc.textContent = "MCP 工具调用与控制台管理操作记录";
     document.title = "审计日志 · WPS MCP 管理";
     renderAudit(view);
   } else {
     state.view = "overview";
     elements.title.textContent = "概览";
+    if (elements.desc) elements.desc.textContent = "WPS 连接健康、凭据权限与调用审计";
     document.title = "WPS MCP 管理";
     renderOverview(view);
   }
@@ -1523,6 +1698,7 @@ function render() {
 
 async function loadAll(showMessage = false) {
   elements.refresh.disabled = true;
+  elements.refresh.querySelector("svg")?.classList.add("spin");
   try {
     const [session, overview, creds, audit] = await Promise.all([
       request("/admin/api/session"),
@@ -1535,18 +1711,29 @@ async function loadAll(showMessage = false) {
     state.overview = overview;
     state.creds = creds;
     state.audit = audit.entries;
+    if (elements.syncTime) {
+      elements.syncTime.textContent = `同步于 ${new Intl.DateTimeFormat("zh-CN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date())}`;
+    }
     render();
     if (showMessage) showStatus("状态已刷新");
   } catch (error) {
     if (error.message !== "authentication_required") showStatus("管理数据加载失败", true);
   } finally {
     elements.refresh.disabled = false;
+    elements.refresh.querySelector("svg")?.classList.remove("spin");
   }
 }
 
 elements.navOverview.addEventListener("click", () => selectView("overview"));
 elements.navAudit.addEventListener("click", () => selectView("audit"));
 elements.navSecurity.addEventListener("click", () => selectView("security"));
+elements.themeToggle?.addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next, true);
+});
 // Cancel buttons are type="button" so Enter in a dialog field submits the
 // primary action instead of cancelling.
 for (const node of document.querySelectorAll("dialog [data-close]")) {

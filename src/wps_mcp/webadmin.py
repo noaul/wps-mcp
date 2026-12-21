@@ -495,20 +495,31 @@ def _redirects(value) -> list[str]:
     return out
 
 
+_BRAND_SVG = (
+    "<svg viewBox='0 0 36 36' fill='none' aria-hidden='true'>"
+    "<rect width='36' height='36' rx='9' fill='currentColor'/>"
+    "<path d='M11 9.5h9.5L25 14v12.5a1.5 1.5 0 0 1-1.5 1.5H11a1.5 1.5 0 0 1-1.5-1.5V11A1.5 1.5 0 0 1 11 9.5z' "
+    "stroke='#ffffff' stroke-width='2' stroke-linejoin='round'/>"
+    "<path d='M20 9.5V14.5h5M13.5 19h9M13.5 23h6' stroke='#ffffff' stroke-width='2' "
+    "stroke-linecap='round' stroke-linejoin='round'/>"
+    "</svg>"
+)
+
+
 def _login_form(error: str | None = None) -> str:
     err = f"<div class='callout error' role='alert'>{html.escape(error)}</div>" if error else ""
     return (
         "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<meta name='color-scheme' content='light'>"
+        "<meta name='color-scheme' content='light dark'>"
         "<title>登录 · WPS MCP 管理</title><link rel='stylesheet' href='/admin/assets/app.css?v=" + _asset_version() + "'></head>"
         "<body class='login-page'><form class='login-card' method='post' action='/admin'>"
-        "<div class='brand'><span class='brand-mark wps'>W</span><span class='brand-text'>"
-        "<strong>WPS 云文档</strong><span>MCP 管理</span></span></div>"
+        "<div class='brand'><span class='brand-mark wps' aria-hidden='true'>" + _BRAND_SVG + "</span><span class='brand-text'>"
+        "<strong>WPS 云文档</strong><span>MCP 管理控制台</span></span></div>"
         "<h1>登录管理控制台</h1>" + err +
         "<label class='field'><span class='field-label'>网关密码</span>"
         "<input class='text-input' type='password' name='password' autofocus required autocomplete='current-password'></label>"
         "<button class='button button-primary' type='submit'>登录</button>"
-        "<span class='muted'>与 ChatGPT 等客户端授权时使用的网关密码相同</span>"
-        "</form></body></html>"
+        "<span class='muted'>与 ChatGPT、Claude 等客户端授权时使用的网关密码相同</span>"
+        "</form><p class='login-footnote'>独立管理控制台 · 仅向已授权管理员开放</p></body></html>"
     )

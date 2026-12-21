@@ -259,3 +259,15 @@ pytest
 - 可选 Chromium 浏览器回归：验证密码登录后可以跨站返回 OAuth 客户端，防止 CSP 拦截重定向而 HTTP 测试漏报。运行前安装 `pip install -e '.[dev,browser]'` 和 `python -m playwright install chromium`；未安装浏览器时跳过该用例。
 
 常用环境变量都以 `WPS_MCP_` 开头，完整列表见 `src/wps_mcp/config.py`。
+
+## 相关项目
+
+本项目是 **[MCP Suite](https://github.com/noaul/mcp-suite)** 自托管远程 MCP 网关合集的一部分：
+
+- **[weknora-mcp](https://github.com/noaul/weknora-mcp)** — WeKnora 知识库 MCP 网关
+- **[wps-mcp](https://github.com/noaul/wps-mcp)**（本仓库）— 个人 WPS / 金山文档远程 MCP 网关
+- **[cloud-mail-mcp](https://github.com/noaul/cloud-mail-mcp)** — Cloudflare Workers 邮箱 MCP + REST API 网关
+
+## License
+
+[MIT](LICENSE)

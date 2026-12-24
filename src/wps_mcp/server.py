@@ -164,6 +164,14 @@ def create_app(settings: Settings | None = None):
     known = {getattr(r, "path", None) for r in app.router.routes}
     app.router.routes.extend(r for r in sse_routes if r.path not in known)
 
+    # Some clients discover the protected resource from the origin first.
+    root = "/.well-known/oauth-protected-resource"
+    if proxy is not None and root not in known:
+        resource = next((route for route in app.router.routes
+                         if isinstance(route, Route) and route.path == root + settings.mcp_path), None)
+        if resource is not None:
+            app.router.routes.append(Route(root, resource.endpoint, methods=list(resource.methods or ["GET"])))
+
     app.state.gateway = gateway
     app.state.settings = settings
     wrapped = TokenAuthSniffer(app) if proxy is not None else app

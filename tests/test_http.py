@@ -64,11 +64,25 @@ async def test_unauthenticated_challenge(server):
         prm = (await http.get(f"{base}/.well-known/oauth-protected-resource/mcp")).json()
         assert prm["resource"] == f"{base}/mcp"
         assert prm["authorization_servers"]
+        assert (await http.get(f"{base}/.well-known/oauth-protected-resource")).json() == prm
         meta = (await http.get(f"{base}/.well-known/oauth-authorization-server")).json()
         assert meta["registration_endpoint"].endswith("/register")
         assert "S256" in meta["code_challenge_methods_supported"]
         assert meta.get("client_id_metadata_document_supported") is True
         assert (await http.get(f"{base}/healthz")).json()["ok"] is True
+
+
+@pytest.mark.parametrize("extra", [{}, {"token_endpoint_auth_method": "none"}])
+async def test_public_registration(server, extra):
+    base = server()
+    async with httpx.AsyncClient() as http:
+        response = await http.post(f"{base}/register", json={
+            "redirect_uris": [CLIENT_REDIRECT], "client_name": "Browser", **extra,
+        })
+        assert response.status_code == 201
+        client = response.json()
+        assert client["client_id"] and client["token_endpoint_auth_method"] == "none"
+        assert not client.get("client_secret")
 
 
 async def test_static_key_streamable_and_sse(server):

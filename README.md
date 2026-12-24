@@ -11,6 +11,11 @@ LobeHub / Codex / Cursor ─API Key─┤→ Nginx (HTTPS) → wps-mcp 容器 �
 - 只支持**个人** WPS 账号。企业 WPS 365 请走官方 [WPS365 CLI/MCP](https://github.com/wps365-open/cli)。
 - 网关不自己实现 Office 编辑，所有读写都由官方 kdocs-cli 完成。网关只负责远程接入、认证和安全控制。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/console-dark.png">
+  <img alt="WPS MCP 管理控制台，示例数据" src="docs/screenshots/console-light.png">
+</picture>
+
 ## 能做什么
 
 | 类别 | 工具 |
@@ -118,9 +123,11 @@ curl http://127.0.0.1:8787/healthz?deep=1    # 实际调用一次金山文档；
 ### ChatGPT 网页
 
 1. 工作区管理员开启 设置 → 应用/连接器 → 高级 → **开发者模式**（菜单名称以当前界面为准）。
-2. 新建连接器，URL 填 `https://域名/mcp`，认证选 **OAuth**。
+2. 新建连接器，URL 填 `https://域名/mcp`，认证选 **OAuth**。使用动态注册时留空可选的 Client ID 和 Client Secret。
 3. 浏览器跳到授权确认页 → 网关登录页，输入网关密码。
 4. 写入类工具调用前 ChatGPT 会请求确认。删除、覆盖、公开分享默认被网关拒绝。
+
+反向代理应保留 `/.well-known/oauth-protected-resource`、`/.well-known/oauth-protected-resource/mcp` 和 `/.well-known/oauth-authorization-server`，以及注册、授权和换取令牌的路由。两条资源发现路径都应返回相同的 MCP 地址。动态客户端使用 PKCE S256，网关密码只在自己的登录页输入。上游金山文档授权仍由管理员单独维护。
 
 ### Gemini 网页版
 
@@ -266,7 +273,7 @@ pytest
 
 - **[weknora-mcp](https://github.com/noaul/weknora-mcp)** — WeKnora 知识库 MCP 网关
 - **[wps-mcp](https://github.com/noaul/wps-mcp)**（本仓库）— 个人 WPS / 金山文档远程 MCP 网关
-- **[cloud-mail-mcp](https://github.com/noaul/cloud-mail-mcp)** — Cloudflare Workers 邮箱 MCP + REST API 网关
+- **[Mail Hub MCP](https://github.com/noaul/cloud-mail-mcp)** — Cloudflare Workers 邮箱 MCP + REST API 网关
 
 ## License
 

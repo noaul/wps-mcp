@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import os
 from pathlib import Path
 import secrets
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -36,13 +37,17 @@ async def test_password_form_can_return_to_external_oauth_client(server):
     async with playwright.async_playwright() as runtime:
         executable = Path(runtime.chromium.executable_path)
         if not executable.exists():
-            # Reuse an existing headless installation when the Python package
-            # and the cached browser have different release numbers.
-            candidates = sorted(_BROWSER_CACHE.glob(
-                'chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell'))
-            if not candidates:
-                pytest.skip('Install Chromium with: playwright install chromium')
-            executable = candidates[-1]
+            env_browser = os.getenv('MCP_TEST_BROWSER')
+            if env_browser and Path(env_browser).exists():
+                executable = Path(env_browser)
+            else:
+                # Reuse an existing headless installation when the Python package
+                # and the cached browser have different release numbers.
+                candidates = sorted(_BROWSER_CACHE.glob(
+                    'chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell'))
+                if not candidates:
+                    pytest.skip('Install Chromium with: playwright install chromium')
+                executable = candidates[-1]
         browser = await runtime.chromium.launch(executable_path=str(executable))
         try:
             page = await browser.new_page()

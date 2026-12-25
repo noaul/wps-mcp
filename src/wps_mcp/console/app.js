@@ -1,1778 +1,1785 @@
-// WPS MCP gateway admin console. Layout and components follow the
-// weknora-mcp console. All dynamic text uses textContent (client names come
-// from third parties).
-
-const CONFIG_FORMATS = [
-  ["http", "HTTP 配置"],
-  ["mcpServers", "mcpServers"],
-  ["codex", "Codex"],
-  ["fields", "表单字段"],
-];
-
-const EXAMPLE_KEY = "wpsk_xxxxxxxxxxxxxxxx";
+// Mail Hub MCP Unified Admin Console for WPS MCP
+const THEME_KEY = 'wps-mcp-theme';
+const ACCENT_KEY = 'wps-mcp.accent';
+const GLASS_KEY = 'wps-mcp.glass';
 const AUDIT_LIMIT = 300;
-const THEME_STORAGE_KEY = "wps-mcp-theme";
+const EXAMPLE_KEY = 'wpsk_xxxxxxxxxxxxxxxx';
 
-const AUDIT_FILTERS = [
-  ["all", "全部"],
-  ["mcp", "MCP 调用"],
-  ["admin", "管理操作"],
-  ["failed", "仅失败"],
+const ACCENT_PRESETS = [
+  { key: 'blue', label: '拂晓蓝' },
+  { key: 'indigo', label: '靛蓝' },
+  { key: 'purple', label: '酱紫' },
+  { key: 'pink', label: '品红' },
+  { key: 'orange', label: '日暮橙' },
+  { key: 'green', label: '极光绿' },
+  { key: 'cyan', label: '明青' },
+  { key: 'slate', label: '石板灰' }
 ];
 
-const ICONS = {
-  copy: "M9 9h10v10H9zM5 15V5h10",
-  chevron: "M9 6l6 6-6 6",
-  connection:
-    "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1",
-  key: "M7 15a4 4 0 1 1 3.87-5H21v3h-2v2h-3v-2h-5.13A4 4 0 0 1 7 15zM7 11.5v.01",
-  plus: "M12 5v14M5 12h14",
-  edit: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
-  expand: "M6 9l6 6 6-6",
-  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3",
-  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
-  up: "M12 19V5M5 12l7-7 7 7",
-  lock: "M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11",
-  activity: "M22 12h-4l-3 9L9 3l-3 9H2",
-  cloud: "M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z",
-  clock: "M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
-  sun: "M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
-  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
+const DANGER_CAPS = new Set(['files.overwrite', 'files.share', 'advanced.call']);
+
+const PROVIDER_LABELS = {
+  chatgpt: 'ChatGPT',
+  claude: 'Claude',
+  gemini: 'Gemini',
+  other: 'OAuth 客户端'
 };
 
-const SYSTEM_VIEWS = ["overview", "audit", "security"];
+const AUDIT_LABELS = {
+  'admin.login': '管理员登录',
+  'admin.key.create': '创建客户端令牌',
+  'admin.key.update': '更新客户端令牌',
+  'admin.key.rotate': '重置客户端令牌',
+  'admin.key.delete': '删除客户端令牌',
+  'admin.oauth.create': '预建 OAuth 凭据',
+  'admin.oauth.rotate': '轮换 Client Secret',
+  'admin.oauth.update': '更新 OAuth 客户端',
+  'admin.oauth.delete': '移除 OAuth 客户端',
+  'admin.defaults.update': '更新默认 OAuth 权限',
+  'admin.wps.reauthorize': '发起 WPS 网页续期授权',
+  'admin.password.change': '修改网关管理员密码'
+};
 
-const INTEGRATIONS = [
-  { id: "chatgpt", label: "ChatGPT", kind: "oauth", initial: "G", creatable: true },
-  { id: "claude", label: "Claude", kind: "oauth", initial: "C", creatable: true },
-  { id: "gemini", label: "Gemini", kind: "oauth", initial: "✦", creatable: true },
-  { id: "other", label: "其他 OAuth 客户端", kind: "oauth", initial: "O", creatable: false, hideEmpty: true },
-  { id: "apikey", label: "API Key", kind: "apikey", initial: "K" },
+const SVG = {
+  brand: '<path d="M7 4.5h6.8L18.5 9.2v10.3a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 7 4.5z"/><path d="M13.5 4.5V9.5h5M8.5 13.5h7M8.5 17h4.5"/>',
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  book: '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2zm20 0h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>',
+  logs: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  flask: '<path d="M10 2v7.31l-4.79 8.38A2 2 0 0 0 6.94 21h10.12a2 2 0 0 0 1.73-3.31L14 9.31V2M8.5 2h7M7 16h10"/>',
+  arrow: '<path d="M7 17 17 7M7 7h10v10"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>'
+};
+
+const NAV_GROUPS = [
+  { items: [{ id: 'dashboard', label: '仪表盘', icon: 'dashboard' }] },
+  { title: '云盘与连接', items: [{ id: 'wps', label: 'WPS 授权与连接', icon: 'cloud' }] },
+  { title: '授权与接入', items: [
+    { id: 'clients', label: '客户端授权', icon: 'key' },
+    { id: 'guide', label: '接入说明', icon: 'book' }
+  ]},
+  { title: '系统', items: [
+    { id: 'logs', label: '调用日志', icon: 'logs' },
+    { id: 'settings', label: '系统设置', icon: 'settings' }
+  ]}
 ];
+const ALL_TABS = NAV_GROUPS.flatMap(g => g.items);
 
-const state = {
-  csrf: "",
+const app = {
+  theme: 'light',
+  accent: 'blue',
+  glass: true,
+  csrf: '',
   sessionExpiresAt: 0,
   overview: null,
   creds: null,
   audit: [],
-  drafts: new Map(),
-  view: "overview",
-  tab: "connection",
-  revealed: new Map(),
-  configFormat: "http",
-  connectionExpanded: false,
-  auditFilter: "all",
-  auditSearch: "",
-  pendingAction: null,
-  pendingCancel: null,
+  tab: 'dashboard',
+  sidebarOpen: false,
+  appearanceOpen: false,
+  clientFilter: 'all',
+  guideTab: 'oauth',
+  configFormat: 'mcpServers',
+  auditFilter: 'all',
+  auditQuery: '',
+  checking: false,
+  reauthing: false,
   pollTimer: null,
+  defaultsDraft: null,
+  savingDefaults: false,
+  pwForm: { current: '', next: '', confirm: '', saving: false, error: '' },
+  modal: null,
+  folderPicker: null,
+  lastSync: null
 };
 
-const $ = (sel) => document.querySelector(sel);
-const elements = {
-  shell: $(".shell"),
-  list: $("#integration-list"),
-  navOverview: $("#nav-overview"),
-  navAudit: $("#nav-audit"),
-  navSecurity: $("#nav-security"),
-  refresh: $("#refresh"),
-  title: $("#view-title"),
-  desc: $("#view-desc"),
-  syncTime: $("#sync-time"),
-  view: $("#view"),
-  toast: $("#app-status"),
-  logout: $("#logout"),
-  themeToggle: $("#theme-toggle"),
-  themeIcon: $("#theme-icon"),
-  themeLabel: $("#theme-label"),
-  sidebarDot: $("#sidebar-wps-dot"),
-  sidebarLabel: $("#sidebar-wps-label"),
-  openSidebar: $("#open-sidebar"),
-  closeSidebar: $("#close-sidebar"),
-  scrim: $("#sidebar-scrim"),
-  confirmDialog: $("#confirm-dialog"),
-  confirmTitle: $("#confirm-title"),
-  confirmSummary: $("#confirm-summary"),
-  confirmAction: $("#confirm-action"),
-  promptDialog: $("#prompt-dialog"),
-  promptTitle: $("#prompt-title"),
-  promptLabel: $("#prompt-label"),
-  promptValue: $("#prompt-value"),
-  folderDialog: $("#folder-dialog"),
-  folderPath: $("#folder-path"),
-  folderBrowser: $("#folder-browser"),
-  folderManual: $("#folder-manual"),
-  folderManualAdd: $("#folder-manual-add"),
-  folderTitle: $("#folder-title"),
-  folderSelected: $("#folder-selected"),
-  folderConfirm: $("#folder-confirm"),
-  folderSelectAll: $("#folder-select-all"),
-  folderSelectNone: $("#folder-select-none"),
-};
-
-function getInitialTheme() {
+function initAppearance() {
   try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "light" || saved === "dark") return saved;
+    const t = localStorage.getItem(THEME_KEY);
+    app.theme = (t === 'light' || t === 'dark') ? t : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const a = localStorage.getItem(ACCENT_KEY);
+    if (a && ACCENT_PRESETS.some(p => p.key === a)) app.accent = a;
+    app.glass = localStorage.getItem(GLASS_KEY) !== 'off';
+  } catch {}
+  syncRootAttrs();
+}
+
+function syncRootAttrs() {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', app.theme);
+  root.setAttribute('data-accent', app.accent);
+  root.setAttribute('data-glass', app.glass ? 'on' : 'off');
+}
+
+function readInitialTab() {
+  const raw = location.hash.replace(/^#\/?/, '').split('/')[0].trim();
+  if (raw === 'overview') return 'dashboard';
+  if (raw === 'audit') return 'logs';
+  if (raw === 'security') return 'settings';
+  return ALL_TABS.some(t => t.id === raw) ? raw : 'dashboard';
+}
+
+function svgEl(name) {
+  const wrap = document.createElement('span');
+  wrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG[name] || '') + '</svg>';
+  return wrap.firstElementChild;
+}
+
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v === true) node.setAttribute(k, '');
+    else node.setAttribute(k, String(v));
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+function toast(msg, kind = '') {
+  const root = document.getElementById('toast-root');
+  if (!root) return;
+  const item = h('div', { class: 'toast-item ' + kind }, msg);
+  root.append(item);
+  setTimeout(() => item.remove(), kind === 'error' ? 4500 : 2800);
+}
+
+async function copyText(text, label = '内容') {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制' + label, 'success');
   } catch {
-    // Ignore storage errors.
-  }
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function applyTheme(mode, persist = false) {
-  document.documentElement.setAttribute("data-theme", mode);
-  if (persist) {
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-  const dark = mode === "dark";
-  if (elements.themeIcon) {
-    const path = elements.themeIcon.querySelector("path");
-    if (path) path.setAttribute("d", dark ? ICONS.sun : ICONS.moon);
-  }
-  if (elements.themeLabel) {
-    elements.themeLabel.textContent = dark ? "切换浅色主题" : "切换深色主题";
-  }
-  if (elements.themeToggle) {
-    elements.themeToggle.setAttribute("aria-label", dark ? "切换浅色主题" : "切换深色主题");
+    toast('复制失败，请手动选中复制', 'error');
   }
 }
 
-applyTheme(getInitialTheme());
-
-/* Utilities */
+function fmtSec(sec) {
+  if (!sec) return '—';
+  return new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(sec * 1000));
+}
 
 async function request(path, options = {}) {
-  const response = await fetch(path, { credentials: "same-origin", ...options });
-  if (response.status === 401) {
-    window.location.assign("/admin");
-    throw new Error("authentication_required");
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    ...options,
+    headers: { Accept: 'application/json', ...(options.headers || {}) }
+  });
+  if (res.status === 401) {
+    location.assign('/admin');
+    throw new Error('authentication_required');
   }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('请求失败 (' + res.status + ')'));
   return data;
 }
 
 function mutate(path, method, body) {
-  return request(`/admin/api${path}`, {
+  return request('/admin/api' + path, {
     method,
-    headers: { "content-type": "application/json", "x-csrf-token": state.csrf },
-    body: JSON.stringify(body || {}),
+    headers: {
+      'Content-Type': 'application/json',
+      'x-csrf-token': app.csrf
+    },
+    body: JSON.stringify(body || {})
   });
 }
 
-function showStatus(message, error = false) {
-  elements.toast.textContent = message;
-  elements.toast.className = error ? "toast error" : "toast";
-  elements.toast.hidden = false;
-  window.clearTimeout(showStatus.timer);
-  showStatus.timer = window.setTimeout(() => (elements.toast.hidden = true), error ? 6000 : 2600);
-}
-
-function formatDate(value) {
-  if (!value) return "-";
-  return new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-  }).format(new Date(value * 1000));
-}
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function appendText(parent, tag, className, value) {
-  const node = el(tag, className, value);
-  parent.append(node);
-  return node;
-}
-
-function icon(path) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  shape.setAttribute("d", path);
-  svg.append(shape);
-  return svg;
-}
-
-function button(label, variant = "secondary", onClick, iconPath) {
-  const node = el("button", `button button-${variant}`);
-  node.type = "button";
-  if (iconPath) node.append(icon(iconPath));
-  node.append(document.createTextNode(label));
-  if (onClick) node.addEventListener("click", onClick);
-  return node;
-}
-
-// Disables the button and swaps its label while an async action runs.
-async function withBusy(node, busyLabel, action) {
-  const label = node.lastChild.textContent;
-  node.disabled = true;
-  node.lastChild.textContent = busyLabel;
-  try {
-    await action();
-  } catch (error) {
-    showStatus(error.message || "操作失败", true);
-  } finally {
-    node.disabled = false;
-    node.lastChild.textContent = label;
-  }
-}
-
-function smallButton(...args) {
-  const node = button(...args);
-  node.classList.add("button-small");
-  return node;
-}
-
-async function copyText(value, label) {
-  await navigator.clipboard.writeText(value);
-  showStatus(`${label} 已复制`);
-}
-
-function copyButton(value, label) {
-  const copy = el("button", "icon-button copy-button");
-  copy.type = "button";
-  copy.title = `复制 ${label}`;
-  copy.setAttribute("aria-label", `复制 ${label}`);
-  copy.append(icon(ICONS.copy));
-  copy.addEventListener("click", () => copyText(value, label));
-  return copy;
-}
-
-function group(title, note) {
-  const section = el("section", "group");
-  const heading = el("div", "group-heading");
-  appendText(heading, "h2", "", title);
-  if (note) appendText(heading, "span", "muted", note);
-  const body = el("div", "group-body");
-  section.append(heading, body);
-  return { section, body };
-}
-
-function row(title, description, trailing, className = "") {
-  const node = el("div", `row ${className}`.trim());
-  const main = el("div", "row-main");
-  appendText(main, "span", "row-title", title);
-  if (description) appendText(main, "span", "row-description", description);
-  node.append(main);
-  if (trailing) node.append(trailing);
-  return node;
-}
-
-function valueRow(title, value, copyable = false) {
-  const node = el("div", "row wrap-mobile");
-  const main = el("div", "row-main");
-  appendText(main, "span", "row-title", title);
-  appendText(main, "span", "row-value", value || "-");
-  node.append(main);
-  if (copyable && value) node.append(copyButton(value, title));
-  return node;
-}
-
-function switchControl(checked, label, disabled, onChange) {
-  const control = el("label", "switch");
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.checked = checked;
-  input.disabled = disabled;
-  input.setAttribute("aria-label", label);
-  input.addEventListener("change", () => onChange(input.checked, input));
-  control.append(input, el("span", "switch-track"));
-  return control;
-}
-
-function createSegment(name, value, label, checked, disabled, onChange) {
-  const control = el("label", "segment");
-  const input = document.createElement("input");
-  input.type = "radio";
-  input.name = name;
-  input.value = value;
-  input.checked = checked;
-  input.disabled = disabled;
-  input.addEventListener("change", () => {
-    if (input.checked) onChange(value);
-  });
-  control.append(input);
-  appendText(control, "span", "", label);
-  return control;
-}
-
-function badge(text, tone = "") {
-  return el("span", `badge ${tone}`.trim(), text);
-}
-
-/* Model */
-
-function capabilities() {
-  return state.overview?.capabilities || [];
-}
-
-function credentialsOf(id) {
-  if (!state.creds) return [];
-  if (id === "apikey") {
-    return state.creds.keys.map((k) => ({
-      kind: "apikey", id: k.id, label: k.name, enabled: k.enabled, access: k.access,
-      createdAt: k.created_at, rotatedAt: k.rotated_at, lastUsedAt: k.last_used_at,
-    }));
-  }
-  return state.creds.oauth
-    .filter((c) => (c.provider || "other") === id)
-    .map((c) => ({
-      kind: "oauth", id: c.client_id, label: c.name, enabled: c.enabled, access: c.access,
-      provider: c.provider || "other", managed: Boolean(c.managed), redirectUris: c.redirect_uris || [],
-      createdAt: c.created_at, rotatedAt: c.rotated_at, firstSeen: c.first_seen, lastUsedAt: c.last_used_at,
-    }));
-}
-
-function integrations() {
-  const oauthOn = state.overview?.oauth_enabled !== false;
-  return INTEGRATIONS.filter(({ kind }) => kind !== "oauth" || oauthOn)
-    .map((integration) => ({ ...integration, credentials: credentialsOf(integration.id) }))
-    .filter((integration) => !integration.hideEmpty || integration.credentials.length || state.view === integration.id);
-}
-
-function currentIntegration() {
-  return integrations().find(({ id }) => id === state.view);
-}
-
-function credentialStatus(credential) {
-  return credential.enabled ? badge("已启用", "ok") : badge("已停用", "off");
-}
-
-function capabilityLabel(id) {
-  return capabilities().find((c) => c.id === id)?.label || id;
-}
-
-function accessSummary(access) {
-  const mode = access.mode === "full" ? "全权限" : `${access.capabilities.length} 项能力`;
-  const scope = access.write_scope === "selected" ? `写入限 ${access.write_folders.length} 个文件夹` : "整个云盘可写";
-  const read = access.read_scope === "selected" ? `读取限 ${access.read_folders.length} 个文件夹` : "读取不限制目录";
-  return `${mode} · ${read} · ${scope}`;
-}
-
-function initialDraft(access) {
+function cloneAccessDraft(acc) {
+  const src = acc || {};
+  const caps = Array.isArray(src.capabilities) && src.capabilities.length ? [...src.capabilities] : ['files.read'];
   return {
-    mode: access.mode,
-    capabilities: new Set(access.capabilities),
-    readScope: access.read_scope || "all",
-    readFolders: (access.read_folders || []).map((f) => ({ ...f })),
-    writeScope: access.write_scope,
-    folders: access.write_folders.map((f) => ({ ...f })),
+    mode: src.mode === 'full' ? 'full' : 'capabilities',
+    capabilities: caps,
+    readScope: src.read_scope === 'selected' ? 'selected' : 'all',
+    readFolders: Array.isArray(src.read_folders) ? src.read_folders.map(f => ({ id: String(f.id), name: f.name || '' })) : [],
+    writeScope: src.write_scope === 'selected' ? 'selected' : 'all',
+    writeFolders: Array.isArray(src.write_folders) ? src.write_folders.map(f => ({ id: String(f.id), name: f.name || '' })) : []
   };
 }
 
-function draftKey(credential) {
-  return `${credential.kind}:${credential.id}`;
-}
-
-function draftFor(credential) {
-  const key = draftKey(credential);
-  if (!state.drafts.has(key)) state.drafts.set(key, initialDraft(credential.access));
-  return state.drafts.get(key);
-}
-
-function policyPayload(draft) {
+function buildAccessPayload(draft) {
   return {
     mode: draft.mode,
-    capabilities: draft.mode === "full" ? [] : [...draft.capabilities].sort(),
+    capabilities: draft.mode === 'full' ? [] : [...draft.capabilities].sort(),
     read_scope: draft.readScope,
-    read_folders: draft.readScope === "selected" ? draft.readFolders : [],
+    read_folders: draft.readScope === 'selected' ? draft.readFolders : [],
     write_scope: draft.writeScope,
-    write_folders: draft.writeScope === "selected" ? draft.folders : [],
+    write_folders: draft.writeScope === 'selected' ? draft.writeFolders : []
   };
 }
 
-function policyIsDirty(access, draft) {
-  const a = policyPayload(initialDraft(access));
-  const b = policyPayload(draft);
-  return JSON.stringify(a) !== JSON.stringify(b);
+function validateAccessDraft(draft) {
+  if (draft.mode === 'capabilities' && draft.capabilities.length === 0) return '按能力授权时请至少勾选一项功能能力';
+  if (draft.readScope === 'selected' && draft.readFolders.length === 0) return '可读目录选择「指定文件夹」时请至少选择一个文件夹';
+  if (draft.writeScope === 'selected' && draft.writeFolders.length === 0) return '可写目录选择「指定文件夹」时请至少选择一个文件夹';
+  return '';
 }
 
-function policyIsValid(draft) {
-  if (draft.mode === "capabilities" && draft.capabilities.size === 0) return false;
-  if (draft.readScope === "selected" && draft.readFolders.length === 0) return false;
-  if (draft.writeScope === "selected" && draft.folders.length === 0) return false;
-  return true;
-}
-
-function mcpConfigText(format, secret) {
-  const token = secret || EXAMPLE_KEY;
-  const url = state.overview.mcp_url;
-  if (format === "fields") {
-    return [`名称: wps`, `服务器 URL: ${url}`, `Auth Token: Bearer ${token}`].join("\n");
-  }
-  if (format === "codex") {
-    return [
-      "# ~/.codex/config.toml",
-      "[mcp_servers.wps]",
-      `url = "${url}"`,
-      'bearer_token_env_var = "WPS_MCP_TOKEN"',
-      "tool_timeout_sec = 180",
-      "",
-      `# 运行前: export WPS_MCP_TOKEN=${token}`,
-    ].join("\n");
-  }
-  const server = { type: "http", url, headers: { Authorization: `Bearer ${token}` } };
-  return JSON.stringify(format === "mcpServers" ? { mcpServers: { wps: server } } : server, null, 2);
-}
-
-/* Actions */
-
-function confirmAction(title, summary, actionLabel, action, options = {}) {
-  state.pendingAction = action;
-  state.pendingCancel = options.onCancel || null;
-  elements.confirmTitle.textContent = title;
-  elements.confirmSummary.textContent = summary;
-  elements.confirmAction.textContent = actionLabel;
-  elements.confirmAction.className = `button ${options.danger ? "button-danger-solid" : "button-primary"}`;
-  elements.confirmDialog.returnValue = "";
-  elements.confirmDialog.showModal();
-}
-
-function promptText(title, label, value) {
-  elements.promptTitle.textContent = title;
-  elements.promptLabel.textContent = label;
-  elements.promptValue.value = value || "";
-  elements.promptDialog.returnValue = "";
-  elements.promptDialog.showModal();
-  elements.promptValue.select();
-  return new Promise((resolve) => {
-    elements.promptDialog.addEventListener(
-      "close",
-      () => resolve(elements.promptDialog.returnValue === "confirm" ? elements.promptValue.value.trim() : null),
-      { once: true },
-    );
-  });
-}
-
-function credentialUpdate(credential, body) {
-  return credential.kind === "apikey"
-    ? mutate(`/keys/${encodeURIComponent(credential.id)}`, "PATCH", body)
-    : mutate("/oauth", "PATCH", { client_id: credential.id, ...body });
-}
-
-async function updateCredential(credential, body, message) {
-  await credentialUpdate(credential, body);
-  await loadAll();
-  showStatus(message);
-}
-
-async function saveAccessPolicy(credential, draft) {
-  await credentialUpdate(credential, { access: policyPayload(draft) });
-  state.drafts.delete(draftKey(credential));
-  await loadAll();
-  showStatus("权限已应用，立即生效");
-}
-
-async function rotateCredential(credential) {
-  if (credential.kind === "apikey") {
-    const result = await mutate(`/keys/${encodeURIComponent(credential.id)}/rotate`, "POST");
-    state.revealed.set(credential.id, { kind: "token", secret: result.token });
-    await loadAll();
-    showStatus("已生成新 Key，旧 Key 已失效");
-  } else {
-    const result = await mutate("/oauth/rotate", "POST", { client_id: credential.id });
-    state.revealed.set(credential.id, { kind: "secret", secret: result.client_secret });
-    await loadAll();
-    showStatus("已生成新 Client Secret，旧 Secret 已失效");
-  }
-}
-
-async function deleteCredential(credential) {
-  if (credential.kind === "apikey") await mutate(`/keys/${encodeURIComponent(credential.id)}`, "DELETE");
-  else await mutate("/oauth", "DELETE", { client_id: credential.id });
-  state.drafts.delete(draftKey(credential));
-  state.tab = "connection";
-  await loadAll();
-  showStatus(`「${credential.label}」已删除`);
-}
-
-async function startWpsLogin() {
-  await mutate("/wps-login", "POST");
-  await loadAll();
-}
-
-/* Folder picker */
-
-// Multi-select folder picker. Checked folders persist while browsing; the
-// promise resolves with the full selection, or null when cancelled.
-function pickFolders(title, initial) {
-  const selected = new Map(initial.map((f) => [f.id, { ...f }]));
-  const parents = {};
-  let current = "0";
-  let listed = [];
-
-  function summarize() {
-    const names = [...selected.values()].map((f) => f.name || f.id);
-    elements.folderSelected.textContent = names.length
-      ? `已选 ${names.length} 个：${names.slice(0, 3).join("、")}${names.length > 3 ? " 等" : ""}`
-      : "尚未选择";
-    elements.folderSelected.title = names.join("\n");
-    elements.folderConfirm.textContent = names.length ? `确定（${names.length}）` : "确定";
-    elements.folderConfirm.disabled = false;
-    elements.folderSelectAll.disabled = !listed.length || listed.every((f) => selected.has(f.id));
-    elements.folderSelectNone.disabled = !names.length;
-  }
-
-  function syncChecks() {
-    for (const input of elements.folderBrowser.querySelectorAll("input[type=checkbox]")) {
-      input.checked = selected.has(input.dataset.id);
+async function loadAll(silent = false) {
+  try {
+    const [session, overview, creds, audit] = await Promise.all([
+      request('/admin/api/session'),
+      request('/admin/api/overview'),
+      request('/admin/api/credentials'),
+      request('/admin/api/audit?limit=' + AUDIT_LIMIT)
+    ]);
+    app.csrf = session.csrf || '';
+    app.sessionExpiresAt = session.expires_at || 0;
+    app.overview = overview;
+    app.creds = creds;
+    app.audit = Array.isArray(audit.entries) ? audit.entries : [];
+    app.lastSync = Math.floor(Date.now() / 1000);
+    if (!app.defaultsDraft && creds?.defaults) {
+      app.defaultsDraft = {
+        enabled: creds.defaults.oauth_enabled !== false,
+        ...cloneAccessDraft(creds.defaults.oauth_access)
+      };
     }
-    summarize();
+    scheduleLoginPoll();
+    render();
+  } catch (err) {
+    if (!silent && err.message !== 'authentication_required') {
+      toast(err.message || '加载管理数据失败', 'error');
+    }
   }
+}
 
-  function checkbox(folder, label) {
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = selected.has(folder.id);
-    input.dataset.id = folder.id;
-    input.setAttribute("aria-label", `选择 ${label}`);
-    input.addEventListener("change", () => {
-      if (input.checked) selected.set(folder.id, folder);
-      else selected.delete(folder.id);
-      summarize();
+function scheduleLoginPoll() {
+  clearTimeout(app.pollTimer);
+  const job = app.overview?.wps_login;
+  if (job && !job.done) {
+    app.pollTimer = setTimeout(async () => {
+      try {
+        const res = await request('/admin/api/wps-login');
+        if (res.job?.done) {
+          await request('/admin/api/overview?check=1').catch(() => {});
+          await loadAll(true);
+          if (res.job.ok) toast('WPS 云文档网页授权已完成', 'success');
+        } else {
+          if (app.overview) app.overview.wps_login = res.job;
+          render();
+          scheduleLoginPoll();
+        }
+      } catch {}
+    }, 2500);
+  }
+}
+
+function allClients() {
+  const out = [];
+  for (const c of (app.creds?.oauth || [])) {
+    out.push({
+      kind: 'oauth',
+      id: c.client_id,
+      label: c.name || c.client_id,
+      provider: c.provider || 'other',
+      providerLabel: PROVIDER_LABELS[c.provider] || 'OAuth 客户端',
+      managed: Boolean(c.managed),
+      redirectUris: Array.isArray(c.redirect_uris) ? c.redirect_uris : [],
+      enabled: c.enabled !== false,
+      access: c.access || { mode: 'capabilities', capabilities: ['files.read'], read_scope: 'all', read_folders: [], write_scope: 'all', write_folders: [] },
+      createdAt: c.created_at || c.first_seen || 0,
+      lastUsedAt: c.last_used_at || 0
     });
-    return input;
   }
-
-  function folderRow(folder, { openable = true, title } = {}) {
-    const label = title || folder.name || folder.id;
-    const node = el("label", "row folder-row");
-    const main = el("div", "row-main");
-    if (openable) {
-      const open = el("button", "link-button", label);
-      open.type = "button";
-      open.title = "打开文件夹";
-      open.addEventListener("click", (event) => {
-        event.preventDefault();
-        load(folder.id);
-      });
-      main.append(open);
-    } else appendText(main, "span", "row-title", label);
-    appendText(main, "span", "row-value", folder.id);
-    node.append(checkbox(folder, label), icon(ICONS.folder), main);
-    if (openable) {
-      const chevron = el("span", "chevron");
-      chevron.append(icon(ICONS.chevron));
-      node.append(chevron);
-    }
-    return node;
+  for (const k of (app.creds?.keys || [])) {
+    out.push({
+      kind: 'token',
+      id: k.id,
+      label: k.name || k.id,
+      provider: 'apikey',
+      providerLabel: 'Bearer 令牌',
+      managed: true,
+      redirectUris: [],
+      enabled: k.enabled !== false,
+      access: k.access || { mode: 'capabilities', capabilities: ['files.read'], read_scope: 'all', read_folders: [], write_scope: 'all', write_folders: [] },
+      createdAt: k.created_at || 0,
+      lastUsedAt: k.last_used_at || 0
+    });
   }
-
-  async function load(parent) {
-    listed = [];
-    summarize();
-    elements.folderBrowser.replaceChildren(row("加载中…"));
-    try {
-      const data = await request(`/admin/api/folders?parent=${encodeURIComponent(parent)}`);
-      current = parent;
-      if (data.parent) parents[parent] = data.parent;
-      elements.folderPath.textContent =
-        parent === "0" ? "我的云文档（根目录）" : `当前：${data.parent?.name || parent}`;
-      const rows = [];
-      if (parent !== "0") {
-        const up = smallButton("上一级", "ghost", () => load(parents[parent]?.parent_id || "0"), ICONS.up);
-        const here = { id: parent, name: data.parent?.name || "" };
-        const self = folderRow(here, { openable: false, title: `当前文件夹：${here.name || parent}` });
-        self.append(up);
-        self.classList.add("folder-current");
-        rows.push(self);
-      }
-      listed = data.folders.map((folder) => ({ id: folder.id, name: folder.name || "" }));
-      for (const folder of listed) rows.push(folderRow(folder));
-      if (!data.folders.length) rows.push(row("没有子文件夹", ""));
-      elements.folderBrowser.replaceChildren(...rows);
-      summarize();
-    } catch (error) {
-      elements.folderBrowser.replaceChildren(row("无法列出文件夹", `${error.message}；可直接填写文件夹 ID`));
-    }
-  }
-
-  function addManual() {
-    const id = elements.folderManual.value.trim();
-    if (!id) return;
-    if (!selected.has(id)) selected.set(id, { id, name: "" });
-    elements.folderManual.value = "";
-    summarize();
-    showStatus("已添加文件夹 ID");
-  }
-
-  elements.folderSelectAll.onclick = () => {
-    for (const folder of listed) selected.set(folder.id, folder);
-    syncChecks();
-  };
-  elements.folderSelectNone.onclick = () => {
-    selected.clear();
-    syncChecks();
-  };
-  elements.folderTitle.textContent = title;
-  elements.folderManual.value = "";
-  elements.folderManualAdd.onclick = addManual;
-  elements.folderManual.onkeydown = (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      addManual();
-    }
-  };
-  summarize();
-  elements.folderDialog.returnValue = "";
-  elements.folderDialog.showModal();
-  load(current);
-  return new Promise((resolve) => {
-    elements.folderDialog.addEventListener(
-      "close",
-      () => resolve(elements.folderDialog.returnValue === "confirm" ? [...selected.values()] : null),
-      { once: true },
-    );
-  });
+  return out;
 }
 
-/* Navigation */
-
-function setSidebar(open) {
-  elements.shell.classList.toggle("sidebar-visible", open);
-  elements.scrim.hidden = !open;
-}
-
-function writeHash() {
-  const hash = SYSTEM_VIEWS.includes(state.view) ? state.view : `${state.view}/${state.tab}`;
-  if (location.hash.slice(1) !== hash) history.replaceState(null, "", `#${hash}`);
-}
-
-function readHash() {
-  const [view = "overview", ...rest] = decodeURIComponent(location.hash.slice(1)).split("/");
-  return { view: view || "overview", tab: rest.join("/") || "connection" };
-}
-
-function selectView(view, tab = "connection") {
-  state.view = view;
-  state.tab = tab;
-  setSidebar(false);
-  render();
-  window.scrollTo(0, 0);
-}
-
-function selectTab(tab) {
-  state.tab = tab;
+function navigate(tab) {
+  app.tab = tab;
+  app.sidebarOpen = false;
+  app.appearanceOpen = false;
+  history.replaceState(null, '', location.pathname + '#/' + tab);
   render();
 }
 
-function integrationAvatar(integration, large = false) {
-  return el("span", `client-avatar avatar-${integration.id}${large ? " large" : ""}`, integration.initial);
+function toggleTheme() {
+  app.theme = app.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, app.theme); } catch {}
+  syncRootAttrs();
+  render();
 }
 
-function renderNav() {
-  elements.list.replaceChildren();
-  for (const [node, id] of [[elements.navOverview, "overview"], [elements.navAudit, "audit"], [elements.navSecurity, "security"]]) {
-    if (state.view === id) node.setAttribute("aria-current", "page");
-    else node.removeAttribute("aria-current");
-  }
-  for (const integration of integrations()) {
-    const item = el("button", "nav-item");
-    item.type = "button";
-    if (state.view === integration.id) item.setAttribute("aria-current", "page");
-    item.append(integrationAvatar(integration), el("span", "nav-name", integration.label));
-    const enabled = integration.credentials.filter(({ enabled }) => enabled).length;
-    appendText(item, "span", "nav-count", String(integration.credentials.length));
-    item.title = `${enabled} / ${integration.credentials.length} 个凭据已启用`;
-    item.addEventListener("click", () => selectView(integration.id));
-    elements.list.append(item);
-  }
-  elements.list.setAttribute("aria-busy", "false");
+function setAccent(key) {
+  app.accent = key;
+  try { localStorage.setItem(ACCENT_KEY, key); } catch {}
+  syncRootAttrs();
+  render();
 }
 
-function renderSidebarStatus() {
-  const ok = state.overview?.kdocs?.ok;
-  if (elements.sidebarDot) {
-    elements.sidebarDot.className = `status-dot ${ok ? "on" : ok === false ? "off" : "warn"}`;
-  }
-  if (elements.sidebarLabel) {
-    elements.sidebarLabel.textContent = ok ? "WPS 云文档已连接" : ok === false ? "WPS 需要重新授权" : "WPS 状态未检测";
+function setGlass(on) {
+  app.glass = on;
+  try { if (on) localStorage.removeItem(GLASS_KEY); else localStorage.setItem(GLASS_KEY, 'off'); } catch {}
+  syncRootAttrs();
+  render();
+}
+
+async function runWpsCheck() {
+  app.checking = true;
+  render();
+  try {
+    await request('/admin/api/overview?check=1');
+    await loadAll(true);
+    if (app.overview?.kdocs?.ok) toast('WPS 云文档连接正常', 'success');
+    else toast(app.overview?.kdocs?.error || 'WPS 授权不可用，请重新授权', 'error');
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    app.checking = false;
+    render();
   }
 }
 
-/* Overview */
+async function startWpsReauth() {
+  app.reauthing = true;
+  render();
+  try {
+    await mutate('/wps-login', 'POST', {});
+    await loadAll(true);
+    toast('已启动 WPS 官方授权流程，请点击授权链接完成登录', 'success');
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    app.reauthing = false;
+    render();
+  }
+}
 
-function renderOverview(view) {
-  const o = state.overview;
-  const all = integrations().flatMap(({ credentials }) => credentials);
-  const enabled = all.filter(({ enabled }) => enabled).length;
-  const login = o.wps_login;
-
-  // Status & endpoint strip
-  const strip = el("section", "card status-strip");
-  const stripLeft = el("div", "status-strip-left");
-  const badges = el("div", "status-badges");
-  const gwBadge = el("span", "badge ok");
-  gwBadge.append(el("span", "status-dot on"), document.createTextNode("MCP 网关运行中"));
-  const wpsBadge = el("span", `badge ${o.kdocs.ok ? "ok" : o.kdocs.ok === false ? "off" : "warn"}`);
-  wpsBadge.append(
-    el("span", `status-dot ${o.kdocs.ok ? "on" : o.kdocs.ok === false ? "off" : "warn"}`),
-    document.createTextNode(o.kdocs.ok ? "WPS 云文档已授权" : o.kdocs.ok === false ? "WPS 授权异常" : "WPS 未检测"),
-  );
-  badges.append(gwBadge, wpsBadge);
-  if (o.global_policy?.allow_destructive) badges.append(badge("删除/覆盖：已允许", "warn"));
-  const endpointLine = el("div", "endpoint-inline");
-  appendText(endpointLine, "span", "endpoint-label", "服务地址");
-  appendText(endpointLine, "code", "endpoint-value", o.mcp_url);
-  endpointLine.append(smallButton("复制", "ghost", () => copyText(o.mcp_url, "MCP 地址"), ICONS.copy));
-  stripLeft.append(badges, endpointLine);
-
-  const stripActions = el("div", "status-strip-actions");
-  const quickCheck = smallButton("立即检测", "secondary", () =>
-    withBusy(quickCheck, "检测中…", async () => {
-      await request("/admin/api/overview?check=1");
-      await loadAll();
-      showStatus("已检测");
-    }),
-  );
-  const quickReauth = smallButton("重新授权", "primary", () => withBusy(quickReauth, "启动中…", startWpsLogin));
-  quickReauth.disabled = Boolean(login && !login.done);
-  stripActions.append(quickCheck, quickReauth);
-  strip.append(stripLeft, stripActions);
-  view.append(strip);
-
-  const stats = el("div", "stat-grid");
-  const stat = (label, value, meta, iconPath, { text = false, tone = "" } = {}) => {
-    const node = el("div", "stat");
-    const head = el("div", "stat-head");
-    appendText(head, "span", "stat-label", label);
-    head.append(icon(iconPath));
-    const val = appendText(node, "strong", `${text ? "stat-text" : "num"}${tone ? ` tone-${tone}` : ""}`.trim(), value);
-    node.prepend(head);
-    appendText(node, "span", "stat-meta", meta);
-    stats.append(node);
-    return val;
+function openCreateTokenModal() {
+  app.modal = {
+    type: 'client',
+    mode: 'create-token',
+    label: '',
+    provider: 'apikey',
+    redirectUris: '',
+    enabled: true,
+    ...cloneAccessDraft({ mode: 'capabilities', capabilities: ['files.read'] }),
+    submitting: false
   };
-  const since = Date.now() / 1000 - 86400;
-  const calls = state.audit.filter((e) => !e.tool.startsWith("admin.") && e.ts >= since);
-  const failedCalls = calls.filter((e) => !e.ok).length;
-  const saturated = state.audit.length >= AUDIT_LIMIT && state.audit.at(-1).ts >= since;
-  stat("已启用凭据", `${enabled} / ${all.length}`, "OAuth 客户端与 API Key", ICONS.key);
-  stat(
-    "WPS 连接",
-    o.kdocs.ok ? "正常" : o.kdocs.ok === false ? "异常" : "未检测",
-    `Token 来源：${o.token_source}`,
-    ICONS.cloud,
-    { text: true, tone: o.kdocs.ok ? "ok" : o.kdocs.ok === false ? "off" : "" },
-  );
-  stat(
-    "近 24 小时调用",
-    `${calls.length}${saturated ? "+" : ""}`,
-    failedCalls ? `其中 ${failedCalls} 次失败` : "全部工具调用正常",
-    ICONS.activity,
-  );
-  stat("审计记录", String(state.audit.length), `保留最近 ${AUDIT_LIMIT} 条调用与变更`, ICONS.clock);
-  view.append(stats);
-
-  if (o.env_token_set) {
-    appendText(view, "div", "callout warning", ".env 中设置了 WPS_MCP_KDOCS_TOKEN，它的优先级高于网页授权结果；使用网页授权请删除该变量并重启。");
-  }
-  if (login && !login.done) {
-    const card = el("section", "card reveal");
-    const header = el("div", "card-header");
-    const title = el("div", "card-title");
-    appendText(title, "h2", "", "WPS 授权进行中");
-    appendText(title, "span", "muted", "用个人 WPS 账号登录并确认授权，5 分钟内有效；完成后本页自动更新");
-    header.append(title);
-    card.append(header);
-    if (login.url) {
-      const link = el("a", "button button-primary", "打开 WPS 授权页");
-      link.href = login.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      const actions = el("div", "secret-row");
-      actions.append(link);
-      card.append(actions);
-    }
-    view.append(card);
-    window.clearTimeout(state.pollTimer);
-    state.pollTimer = window.setTimeout(() => state.view === "overview" && loadAll(), 3000);
-  } else if (login?.done && !login.ok) {
-    appendText(view, "div", "callout warning", `上次授权未完成：${login.message || "已取消或超时"}`);
-  }
-
-  const grid = el("div", "overview-grid");
-  const leftCol = el("div", "overview-col");
-  const rightCol = el("div", "overview-col");
-
-  // Integrations
-  const clients = group("接入方式", "每个凭据单独配置权限与目录范围");
-  for (const integration of integrations()) {
-    const node = el("div", "row clickable");
-    node.tabIndex = 0;
-    node.setAttribute("role", "button");
-    const main = el("div", "row-main");
-    appendText(main, "span", "row-title", integration.label);
-    const names = integration.credentials.map(({ label }) => label).join("、");
-    appendText(
-      main,
-      "span",
-      "row-description",
-      `${integration.kind === "oauth" ? "OAuth 授权" : "API Key"} · ${integration.credentials.length} 个凭据${names ? `：${names}` : ""}`,
-    );
-    const chevron = el("span", "chevron");
-    chevron.append(icon(ICONS.chevron));
-    node.append(integrationAvatar(integration), main, chevron);
-    node.addEventListener("click", () => selectView(integration.id));
-    node.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        selectView(integration.id);
-      }
-    });
-    clients.body.append(node);
-  }
-  leftCol.append(clients.section);
-
-  // Service status
-  const service = group("服务状态", `检测于 ${formatDate(o.kdocs.checked_at)}`);
-  service.body.append(row("MCP 网关", `统一入口 ${o.mcp_url}`, badge("正常", "ok")));
-  const wpsActions = el("div", "row-actions");
-  const check = smallButton("立即检测", "secondary", () =>
-    withBusy(check, "检测中…", async () => {
-      await request("/admin/api/overview?check=1");
-      await loadAll();
-      showStatus("已检测");
-    }),
-  );
-  const reauth = smallButton("重新授权", "primary", () => withBusy(reauth, "启动中…", startWpsLogin));
-  reauth.disabled = Boolean(login && !login.done);
-  wpsActions.append(check, reauth);
-  service.body.append(
-    row(
-      "WPS 云文档",
-      `${o.kdocs.ok ? "已授权" : o.kdocs.error || "尚未授权"} · token 来源 ${o.token_source}`,
-      o.kdocs.ok ? badge("可用", "ok") : badge("不可用", "off"),
-      "wrap-mobile",
-    ),
-  );
-  service.body.append(row("授权操作", "通过官方 kdocs-cli 浏览器授权；token 过期时在此续期", wpsActions, "wrap-mobile"));
-  leftCol.append(service.section);
-
-  // Global policy
-  const policy = group("全局安全开关", "服务器 .env 配置，对所有凭据生效");
-  const g = o.global_policy;
-  policy.body.append(
-    row("全局读取目录", g.read_root_folder_ids.length ? g.read_root_folder_ids.join(", ") : "不限制", null),
-    row("全局写入目录", g.write_root_folder_ids.length ? g.write_root_folder_ids.join(", ") : "不限制", null),
-    row("删除 / 覆盖类操作", "kdocs_call 中的删除、关闭、覆盖类调用", g.allow_destructive ? badge("允许", "warn") : badge("禁止", "ok")),
-    row("公开分享", "scope=anyone 的分享链接", g.allow_public_share ? badge("允许", "warn") : badge("禁止", "ok")),
-    row("通用调用 kdocs_call", "高级能力的总开关", g.generic_call ? badge("开启", "info") : badge("关闭")),
-  );
-  rightCol.append(policy.section);
-
-  // Recent changes
-  const audit = group("变更记录", "最近 12 条管理操作");
-  const list = el("ol", "group-body audit-list");
-  audit.body.replaceWith(list);
-  const changes = state.audit.filter((e) => e.tool.startsWith("admin.")).slice(0, 12);
-  if (!changes.length) {
-    const empty = el("li", "row");
-    appendText(empty, "span", "muted", "暂无变更记录");
-    list.append(empty);
-  }
-  for (const record of changes) {
-    const item = el("li", "row");
-    const main = el("div", "row-main");
-    appendText(main, "span", "row-title", auditLabel(record));
-    appendText(main, "span", "row-description", auditDetail(record));
-    item.append(main, el("span", "muted num", formatDate(record.ts)));
-    list.append(item);
-  }
-  rightCol.append(audit.section);
-
-  grid.append(leftCol, rightCol);
-  view.append(grid);
+  render();
 }
 
-const AUDIT_LABELS = {
-  "admin.login": "管理员登录",
-  "admin.key.create": "创建 API Key",
-  "admin.key.update": "更新 API Key",
-  "admin.key.rotate": "轮换 API Key",
-  "admin.key.delete": "删除 API Key",
-  "admin.oauth.create": "创建 OAuth 凭据",
-  "admin.oauth.rotate": "轮换 Client Secret",
-  "admin.oauth.update": "更新 OAuth 客户端",
-  "admin.oauth.delete": "移除 OAuth 客户端",
-  "admin.defaults.update": "更新默认权限",
-  "admin.wps.reauthorize": "发起 WPS 授权",
-  "admin.password.change": "修改网关密码",
-};
-
-function auditLabel(record) {
-  return AUDIT_LABELS[record.tool] || record.tool;
-}
-
-function auditDetail(record) {
-  const p = record.params || {};
-  const parts = [];
-  if (p.name) parts.push(p.name);
-  if (p.changes?.length) parts.push(`修改：${p.changes.join("、")}`);
-  if (p.enabled !== undefined) parts.push(p.enabled ? "已启用" : "已停用");
-  if (p.ip) parts.push(p.ip);
-  if (!record.ok) parts.push("失败");
-  return parts.join(" · ") || "管理员";
-}
-
-/* Audit view */
-
-function renderAudit(view) {
-  const toolbar = el("div", "audit-toolbar");
-  const filters = el("div", "segmented-control");
-  for (const [value, label] of AUDIT_FILTERS) {
-    filters.append(
-      createSegment("audit-filter", value, label, state.auditFilter === value, false, () => {
-        state.auditFilter = value;
-        renderAuditRows();
-      }),
-    );
-  }
-  const search = el("input", "text-input audit-search");
-  search.type = "search";
-  search.placeholder = "搜索工具名、调用方或参数…";
-  search.value = state.auditSearch;
-  search.setAttribute("aria-label", "搜索审计日志");
-  search.addEventListener("input", () => {
-    state.auditSearch = search.value;
-    renderAuditRows();
-  });
-  toolbar.append(filters, search);
-  view.append(toolbar);
-
-  const { section, body } = group("审计日志", `最近 ${AUDIT_LIMIT} 条 · 不记录文档正文和 token`);
-  section.classList.add("audit-table");
-  const noteEl = section.querySelector(".group-heading .muted");
-
-  function renderAuditRows() {
-    body.replaceChildren();
-    const query = state.auditSearch.trim().toLowerCase();
-    const items = state.audit.filter((e) => {
-      if (state.auditFilter === "mcp" && e.tool.startsWith("admin.")) return false;
-      if (state.auditFilter === "admin" && !e.tool.startsWith("admin.")) return false;
-      if (state.auditFilter === "failed" && e.ok) return false;
-      if (!query) return true;
-      const haystack = `${e.tool} ${auditLabel(e)} ${e.caller || ""} ${e.error || ""} ${JSON.stringify(e.params || {})}`.toLowerCase();
-      return haystack.includes(query);
-    });
-    if (noteEl) {
-      noteEl.textContent = `显示 ${items.length} / ${state.audit.length} 条 · 不记录文档正文和 token`;
-    }
-    if (!items.length) {
-      body.append(row("暂无匹配记录", query ? "可清空筛选条件查看全部日志" : ""));
-      return;
-    }
-    for (const e of items) {
-      const params = Object.entries(e.params || {})
-        .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
-        .join("  ");
-      const node = row(
-        e.tool.startsWith("admin.") ? auditLabel(e) : e.tool,
-        `${formatDate(e.ts)} · ${e.caller}${e.error ? ` · ${e.error}` : ""}`,
-        e.ok ? badge("成功", "ok") : badge("失败", "off"),
-        "wrap-mobile",
-      );
-      if (params) appendText(node.querySelector(".row-main"), "span", "row-value", params);
-      body.append(node);
-    }
-  }
-
-  renderAuditRows();
-  view.append(section);
-}
-
-/* Security view */
-
-function passwordField(label, autocomplete, hint) {
-  const field = el("label", "field");
-  appendText(field, "span", "field-label", label);
-  const input = el("input", "text-input");
-  input.type = "password";
-  input.required = true;
-  input.autocomplete = autocomplete;
-  input.maxLength = 256;
-  field.append(input);
-  if (hint) appendText(field, "span", "field-hint", hint);
-  return { field, input };
-}
-
-function renderSecurity(view) {
-  const info = state.overview.password;
-  const status = group("网关密码", "用于登录本控制台，以及 ChatGPT 等客户端的 OAuth 授权");
-  status.body.append(
-    row(
-      "当前密码",
-      info.source === "console"
-        ? `已在控制台修改 · ${formatDate(info.changed_at)}；保存在服务器 data/admin_password_hash，优先于 .env`
-        : "来自服务器 .env（WPS_MCP_ADMIN_PASSWORD / WPS_MCP_ADMIN_PASSWORD_HASH）",
-      badge(info.source === "console" ? "控制台" : ".env"),
-      "wrap-mobile",
-    ),
-    row("当前会话", `到期时间 ${formatDate(state.sessionExpiresAt)}；会话最长 8 小时`),
-  );
-  view.append(status.section);
-
-  const card = el("section", "card");
-  const header = el("div", "card-header");
-  const title = el("div", "card-title");
-  appendText(title, "h2", "", "修改密码");
-  appendText(title, "span", "muted", "修改后其他浏览器中的管理会话立即退出；已授权的客户端不受影响");
-  header.append(title);
-  const form = el("form", "card-body form");
-  const current = passwordField("当前密码", "current-password");
-  const next = passwordField("新密码", "new-password", `至少 ${info.min_length} 个字符，建议使用密码管理器生成`);
-  const confirm = passwordField("确认新密码", "new-password");
-  next.input.minLength = info.min_length;
-  const error = el("div", "callout error");
-  error.setAttribute("role", "alert");
-  error.hidden = true;
-  const actions = el("div", "form-actions");
-  const submit = el("button", "button button-primary", "修改密码");
-  submit.type = "submit";
-  actions.append(submit);
-  form.append(current.field, next.field, confirm.field, error, actions);
-
-  const fail = (message, input) => {
-    error.textContent = message;
-    error.hidden = false;
-    input?.focus();
+function openCreateOAuthModal() {
+  const defaults = app.overview?.oauth?.default_redirects || {};
+  app.modal = {
+    type: 'client',
+    mode: 'create-oauth',
+    label: '',
+    provider: 'gemini',
+    redirectUris: (defaults.gemini || []).join(' '),
+    enabled: true,
+    ...cloneAccessDraft({ mode: 'capabilities', capabilities: ['files.read'] }),
+    submitting: false
   };
-  form.addEventListener("input", () => (error.hidden = true));
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (next.input.value.length < info.min_length) return fail(`新密码至少 ${info.min_length} 个字符`, next.input);
-    if (next.input.value !== confirm.input.value) return fail("两次输入的新密码不一致", confirm.input);
-    if (next.input.value === current.input.value) return fail("新密码不能与当前密码相同", next.input);
-    submit.disabled = true;
-    try {
-      const result = await mutate("/password", "POST", { current: current.input.value, new: next.input.value });
-      state.csrf = result.csrf;
-      form.reset();
-      await loadAll();
-      showStatus("密码已修改，其他管理会话已退出");
-    } catch (err) {
-      fail(err.message, err.message.includes("当前密码") ? current.input : null);
-    } finally {
-      submit.disabled = false;
-    }
-  });
-  card.append(header, form);
-  view.append(card);
-
-  appendText(
-    view,
-    "div",
-    "callout",
-    "忘记密码时：在服务器上删除 data/admin_password_hash 并重启容器，即恢复为 .env 中配置的密码。",
-  );
+  render();
 }
 
-/* Integration view */
-
-function renderTabs(parent, integration) {
-  const bar = el("div", "tabs");
-  bar.setAttribute("role", "tablist");
-  const tab = (id, label, iconPath, extra) => {
-    const node = el("button", "tab");
-    node.type = "button";
-    node.setAttribute("role", "tab");
-    node.setAttribute("aria-selected", String(state.tab === id));
-    node.append(icon(iconPath), el("span", "tab-label", label));
-    if (extra) node.append(extra);
-    node.addEventListener("click", () => selectTab(id));
-    bar.append(node);
-    return node;
+function openEditModal(client) {
+  app.modal = {
+    type: 'client',
+    mode: 'edit',
+    client,
+    label: client.label,
+    provider: client.provider,
+    redirectUris: (client.redirectUris || []).join(' '),
+    enabled: client.enabled,
+    ...cloneAccessDraft(client.access),
+    submitting: false
   };
-  tab("connection", "连接信息", ICONS.connection);
-  for (const credential of integration.credentials) {
-    tab(credential.id, credential.label, ICONS.key, el("span", `status-dot${credential.enabled ? " on" : ""}`));
-  }
-  if (integration.kind === "apikey") tab("new", "新增 Key", ICONS.plus).classList.add("tab-add");
-  else {
-    if (integration.creatable) tab("new", "新增凭据", ICONS.plus).classList.add("tab-add");
-    tab("defaults", "默认权限", ICONS.shield).classList.add("tab-add");
-  }
-  parent.append(bar);
+  render();
 }
 
-function renderConfigBlock(secret, note) {
-  const wrapper = el("div", "config");
-  const toolbar = el("div", "config-toolbar");
-  const formats = el("div", "segmented-control");
-  for (const [value, label] of CONFIG_FORMATS) {
-    formats.append(
-      createSegment("config-format", value, label, state.configFormat === value, false, () => {
-        state.configFormat = value;
-        render();
-      }),
-    );
-  }
-  const text = mcpConfigText(state.configFormat, secret);
-  toolbar.append(formats, el("span", "spacer"), smallButton("复制", "secondary", () => copyText(text, "MCP 配置"), ICONS.copy));
-  wrapper.append(toolbar);
-  if (note) appendText(wrapper, "p", "config-note", note);
-  wrapper.append(el("pre", "config-block", text));
-  return wrapper;
-}
-
-function oauthSteps(integration) {
-  if (integration.id === "gemini") {
-    return [
-      "Gemini 网页版 → 设置 → 已关联的应用（Connected Apps）→ 添加自定义应用（菜单名称以当前界面为准）",
-      "在「Connect to an MCP server」中，将上方 HTTPS 地址填入「MCP Server URL」",
-      "如需手动配置：在本页「新增凭据」中填写 Gemini 实际提供的回调 URL 并创建凭据，再将 Client ID 与 Client Secret 填入「Additional settings」的同名字段；不要使用 ChatGPT 或 Claude 的回调地址",
-      "如 Gemini 支持自动注册，可留空 Client ID 和 Client secret 后点击 Next；连接后凭据会自动出现在本页，按「默认权限」获得初始权限",
-      "跳转到网关后确认授权并输入网关密码，返回 Gemini 完成连接；可在凭据页配置能力与目录范围",
-    ];
-  }
-  if (integration.id === "chatgpt") {
-    return [
-      "ChatGPT → 设置 → 应用（Apps）→ 高级设置中开启开发者模式（工作区需管理员允许）",
-      "创建应用 / 连接器：MCP 服务器 URL 填上方地址，认证选 OAuth",
-      "方式 A（推荐）：在本页「新增凭据」创建凭据，在连接器的高级 OAuth 设置中填写 Client ID 与 Client Secret",
-      "方式 B：不填 Client ID，ChatGPT 自动注册；授权完成后客户端会自动出现在本页，按「默认权限」获得初始权限",
-      "跳转到网关时确认授权并输入网关密码，然后在凭据页配置能力与写入范围",
-    ];
-  }
-  if (integration.id === "claude") {
-    return [
-      "Claude → 设置 → 连接器（Connectors）→ 添加自定义连接器",
-      "远程 MCP 服务器 URL 填上方地址",
-      "方式 A（推荐）：在本页「新增凭据」创建凭据，在「高级设置」中填写 OAuth Client ID 与 Client Secret",
-      "方式 B：留空 Client ID，Claude 自动注册；连接后客户端会自动出现在本页",
-      "点击连接，跳转到网关后确认授权并输入网关密码，然后在凭据页配置能力与写入范围",
-    ];
-  }
-  return [
-    "其他支持 OAuth 的 MCP 客户端（Cursor、VS Code、mcp-remote 等）连接上方地址时会自动注册",
-    "完成网关密码登录后会出现在本页，按「默认权限」获得初始权限，可随时停用或调整",
-  ];
-}
-
-function renderConnectionTab(parent, integration) {
-  const o = state.overview;
-  const oauth = integration.kind === "oauth";
-  const card = el("section", "card");
-  const header = el("div", "card-header");
-  const title = el("div", "card-title");
-  appendText(title, "h2", "", "连接信息");
-  appendText(
+function openFolderPicker(title, initialFolders, onConfirm) {
+  const selected = new Map((initialFolders || []).map(f => [String(f.id), { id: String(f.id), name: f.name || '' }]));
+  app.folderPicker = {
     title,
-    "span",
-    "muted",
-    oauth
-      ? `所有 ${integration.label} 凭据共用以下地址，每个凭据有独立的 Client ID 和权限`
-      : "所有 API Key 共用以下地址，每个 Key 有独立的权限",
-  );
-  const toggle = smallButton(state.connectionExpanded ? "收起" : "展开详情", "ghost", () => {
-    state.connectionExpanded = !state.connectionExpanded;
-    render();
-  }, ICONS.expand);
-  toggle.classList.add("expand-toggle");
-  toggle.setAttribute("aria-expanded", String(state.connectionExpanded));
-  header.append(title, toggle);
-  card.append(header);
+    selected,
+    parents: {},
+    current: '0',
+    pathLabel: '我的云文档（根目录）',
+    currentInfo: null,
+    listed: [],
+    loading: true,
+    error: '',
+    manualInput: '',
+    onConfirm
+  };
+  render();
+  loadFolderList('0');
+}
 
-  const body = el("div", "card-body");
-  body.append(
-    valueRow("MCP 地址", o.mcp_url, true),
-    row(
-      "认证方式",
-      oauth
-        ? `OAuth 2.1 授权码 + PKCE，Scope ${o.oauth.scope}；支持预创建凭据或自动注册（DCR / CIMD）`
-        : "Bearer API Key（请求头 Authorization: Bearer <Key>）",
-    ),
-  );
-  if (state.connectionExpanded) {
-    if (oauth) {
-      body.append(
-        valueRow("Scope", o.oauth.scope, true),
-        valueRow("Issuer", o.oauth.issuer, true),
-        valueRow("Authorization URL", o.oauth.authorize, true),
-        valueRow("Token URL", o.oauth.token, true),
-        valueRow("Registration URL（DCR）", o.oauth.register, true),
-      );
-      const defaults = o.oauth.default_redirects[integration.id];
-      if (defaults?.length) body.append(valueRow("默认回调 URL", defaults.join("\n"), true));
-    } else {
-      if (o.sse_url) body.append(valueRow("SSE 地址（旧客户端）", o.sse_url, true));
-      const configRow = el("div", "row row-block");
-      configRow.append(renderConfigBlock(undefined, "示例配置：将 Key 替换为对应凭据的 Key"));
-      body.append(configRow);
+async function loadFolderList(parent) {
+  const fp = app.folderPicker;
+  if (!fp) return;
+  fp.loading = true;
+  fp.error = '';
+  fp.listed = [];
+  render();
+  try {
+    const data = await request('/admin/api/folders?parent=' + encodeURIComponent(parent));
+    if (app.folderPicker !== fp) return;
+    fp.current = parent;
+    if (data.parent) fp.parents[parent] = data.parent;
+    fp.currentInfo = data.parent || null;
+    fp.pathLabel = parent === '0' ? '我的云文档（根目录）' : ('当前：' + (data.parent?.name || parent));
+    fp.listed = (data.folders || []).map(item => ({ id: String(item.id), name: item.name || '' }));
+  } catch (err) {
+    if (app.folderPicker !== fp) return;
+    fp.error = err.message || '无法列出文件夹';
+  } finally {
+    if (app.folderPicker === fp) {
+      fp.loading = false;
+      render();
     }
-  }
-  card.append(body);
-  parent.append(card);
-
-  const guide = el("section", "card subtle");
-  appendText(guide, "h3", "card-subtitle", "接入步骤");
-  const steps = el("ol", "steps");
-  const items = oauth
-    ? oauthSteps(integration)
-    : [
-        "在「新增 Key」中为每个应用（LobeHub、Codex、Cursor……）创建一个 Key",
-        "创建后复制带 Key 的配置，粘贴到对应应用",
-        "在 Key 页配置能力与写入范围，可随时停用、轮换或删除",
-      ];
-  for (const text of items) appendText(steps, "li", "", text);
-  guide.append(steps);
-  parent.append(guide);
-
-  if (!oauth && state.creds.env_keys.length) {
-    const env = group(".env 中配置的 Key", "只读 · 全权限");
-    for (const key of state.creds.env_keys) {
-      env.body.append(row(key.name, "来自 WPS_MCP_STATIC_KEYS；在服务器 .env 中删除并重启后停用", badge("全权限", "warn")));
-    }
-    parent.append(env.section);
   }
 }
 
-function renderRevealed(parent, credential) {
-  const revealed = state.revealed.get(credential.id);
-  if (!revealed) return;
-  const token = revealed.kind === "token";
-  const card = el("section", "card reveal");
-  const header = el("div", "card-header");
-  const title = el("div", "card-title");
-  appendText(title, "h2", "", token ? "新 API Key" : "新 Client Secret");
-  appendText(title, "span", "muted", "只显示这一次，刷新或离开页面后无法再次查看");
-  header.append(title, smallButton("我已保存", "ghost", () => {
-    state.revealed.delete(credential.id);
-    render();
-  }));
-  const secretRow = el("div", "secret-row");
-  secretRow.append(el("code", "secret-value", revealed.secret), copyButton(revealed.secret, token ? "API Key" : "Client Secret"));
-  card.append(header, secretRow);
-  if (token) {
-    card.append(renderConfigBlock(revealed.secret, "已填入该 Key，可直接粘贴"));
-  } else {
-    const fields = el("div", "card-body");
-    fields.append(
-      valueRow("Client ID", credential.id, true),
-      valueRow("MCP 地址", state.overview.mcp_url, true),
-      valueRow("回调 URL", credential.redirectUris.join("\n"), true),
-    );
-    card.append(fields);
-  }
-  parent.append(card);
-}
-
-function renderCredentialHeader(parent, integration, credential) {
-  const header = el("div", "credential-header");
-  const text = el("div", "credential-title");
-  const titleRow = el("div", "credential-title-row");
-  appendText(titleRow, "h2", "", credential.label);
-  const rename = el("button", "icon-button icon-button-small");
-  rename.type = "button";
-  rename.title = "重命名";
-  rename.setAttribute("aria-label", "重命名");
-  rename.append(icon(ICONS.edit));
-  rename.addEventListener("click", async () => {
-    const name = await promptText("重命名", "凭据名称（用途）", credential.label);
-    if (name && name !== credential.label) {
-      updateCredential(credential, { name }, "名称已更新").catch((e) => showStatus(e.message, true));
-    }
-  });
-  titleRow.append(rename, credentialStatus(credential));
-  const meta = el("div", "credential-meta");
-  appendText(meta, "code", "", credential.id);
-  meta.append(copyButton(credential.id, credential.kind === "oauth" ? "Client ID" : "凭据 ID"));
-  appendText(meta, "span", "muted", accessSummary(credential.access));
-  text.append(titleRow, meta);
-
-  const toggle = switchControl(credential.enabled, `启用 ${credential.label}`, false, (checked, input) =>
-    confirmAction(
-      `${checked ? "启用" : "停用"}「${credential.label}」`,
-      checked
-        ? "该凭据将重新可用。"
-        : credential.kind === "apikey"
-          ? "停用后使用该 Key 的请求会被拒绝，可随时重新启用。"
-          : "停用后该客户端的工具列表为空、所有调用被拒绝，可随时重新启用。",
-      checked ? "确认启用" : "确认停用",
-      () => updateCredential(credential, { enabled: checked }, `「${credential.label}」已${checked ? "启用" : "停用"}`),
-      { danger: !checked, onCancel: () => (input.checked = credential.enabled) },
-    ),
-  );
-  header.append(integrationAvatar(integration, true), text, toggle);
-  parent.append(header);
-}
-
-function renderCredentialSettings(parent, credential) {
-  if (credential.kind === "oauth") {
-    const { section, body } = group("OAuth 凭据", credential.managed ? "预创建" : "客户端自动注册");
-    body.append(valueRow("Client ID", credential.id, true));
-    if (credential.managed) {
-      body.append(
-        row(
-          "Client Secret",
-          `现有 Secret 不可查看，轮换后旧 Secret 立即失效${credential.rotatedAt ? ` · 上次轮换 ${formatDate(credential.rotatedAt)}` : ""}`,
-          button("轮换 Secret", "secondary", () =>
-            confirmAction(`轮换「${credential.label}」的 Client Secret`, "现有 Client Secret 将立即失效，需要在客户端中更新。",
-              "确认轮换", () => rotateCredential(credential)),
-          ),
-          "wrap-mobile",
+function renderLoginJobBanner() {
+  const job = app.overview?.wps_login;
+  if (!job) return null;
+  if (!job.done) {
+    return h('section', { class: 'card status-strip' },
+      h('div', { class: 'status-strip-left' },
+        h('div', { class: 'status-badges' },
+          h('span', { class: 'badge badge-accent' }, h('span', { class: 'status-dot on' }), 'WPS 官方授权进行中')
         ),
-      );
-      const redirectRow = el("div", "row row-stack");
-      const main = el("div", "row-main");
-      appendText(main, "span", "row-title", "回调 URL");
-      appendText(main, "span", "row-description", "必须与客户端显示的回调地址完全一致；多个地址用空格分隔");
-      const input = el("input", "text-input");
-      input.type = "text";
-      input.value = credential.redirectUris.join(" ");
-      input.spellcheck = false;
-      input.setAttribute("aria-label", `${credential.label} 回调 URL`);
-      const save = button("保存", "primary", () =>
-        updateCredential(credential, { redirect_uris: input.value }, "回调 URL 已更新").catch((e) => showStatus(e.message, true)),
-      );
-      save.disabled = true;
-      input.addEventListener("input", () => {
-        save.disabled = input.value.trim() === credential.redirectUris.join(" ");
-      });
-      redirectRow.append(main, input, save);
-      body.append(redirectRow, row("创建时间", formatDate(credential.createdAt)));
-    } else {
-      body.append(
-        row("来源", credential.id.startsWith("https://") ? "客户端元数据文档（CIMD）" : "动态客户端注册（DCR）"),
-        row("首次连接", formatDate(credential.firstSeen)),
-      );
-    }
-    body.append(row("最近使用", formatDate(credential.lastUsedAt)));
-    parent.append(section);
-    return;
-  }
-  const { section, body } = group("API Key");
-  body.append(
-    row("创建时间", formatDate(credential.createdAt)),
-    row("最近使用", formatDate(credential.lastUsedAt)),
-    row(
-      "Key",
-      `旧 Key 不可查看；丢失时轮换生成新 Key，权限保持不变${credential.rotatedAt ? ` · 上次轮换 ${formatDate(credential.rotatedAt)}` : ""}`,
-      button("轮换 Key", "secondary", () =>
-        confirmAction(`轮换「${credential.label}」`, "旧 Key 将立即失效，新 Key 只显示一次。", "确认轮换", () => rotateCredential(credential)),
+        h('span', { class: 'card-subtitle' }, '请在打开的金山文档官方页面登录个人 WPS 账号并确认授权（5 分钟内有效，完成后自动刷新）')
       ),
-      "wrap-mobile",
-    ),
-  );
-  parent.append(section);
-}
-
-function renderCapabilityControls(parent, idPrefix, draft) {
-  const full = draft.mode === "full";
-  const { section, body } = group("MCP 权限", full ? "可调用全部工具（仍受全局安全开关约束）" : "仅暴露已开启能力对应的工具");
-  const modes = el("div", "segmented-control");
-  modes.append(
-    createSegment(`${idPrefix}-access`, "capabilities", "按能力授权", !full, false, () => {
-      draft.mode = "capabilities";
-      if (draft.capabilities.size === 0) draft.capabilities.add("files.read");
-      render();
-    }),
-    createSegment(`${idPrefix}-access`, "full", "全权限", full, false, () => {
-      draft.mode = "full";
-      render();
-    }),
-  );
-  body.append(row("授权方式", full ? "包含新建、编辑、覆盖、分享与高级调用" : "按能力逐项开启", modes, "wrap-mobile"));
-  for (const capability of capabilities()) {
-    const node = row(
-      capability.label,
-      `${capability.description} · ${capability.tools.join(", ")}`,
-      switchControl(full || draft.capabilities.has(capability.id), capability.label, full, (checked) => {
-        if (checked) draft.capabilities.add(capability.id);
-        else draft.capabilities.delete(capability.id);
-        render();
-      }),
-      full ? "disabled" : "",
+      job.url ? h('div', { class: 'status-strip-actions' },
+        h('a', { class: 'btn btn-primary', href: job.url, target: '_blank', rel: 'noopener noreferrer' },
+          h('span', {}, '打开 WPS 官方授权页'), svgEl('arrow')
+        ),
+        h('button', { type: 'button', class: 'btn btn-sm', onClick: () => copyText(job.url, ' WPS 授权链接') },
+          svgEl('copy'), h('span', {}, '复制链接')
+        )
+      ) : null
     );
-    appendText(node.querySelector(".row-title"), "code", "capability-id", capability.id);
-    body.append(node);
   }
-  body.append(row("始终可用", state.overview.always_allowed.join(", "), badge("内置"), "disabled"));
-  body.append(row("删除文件", "kdocs 不提供删除接口，网关也禁止删除类调用", badge("不支持"), "disabled"));
-  parent.append(section);
-  if (full) {
-    appendText(parent, "div", "callout warning", "全权限会开放新建、编辑、整份覆盖、分享和高级调用，只应授予可信客户端。");
+  if (!job.ok && job.message) {
+    return h('div', { class: 'callout warning' }, '上次 WPS 授权未完成：' + job.message);
   }
+  return null;
 }
 
-function renderScopeControls(parent, idPrefix, draft) {
-  renderDirectoryScope(parent, idPrefix, draft, "read");
-  renderDirectoryScope(parent, idPrefix, draft, "write");
+function renderScopeEditor(draft) {
+  const gPolicy = app.overview?.global_policy || {};
+  return ['read', 'write'].map(dir => {
+    const isRead = dir === 'read';
+    const scopeKey = isRead ? 'readScope' : 'writeScope';
+    const foldersKey = isRead ? 'readFolders' : 'writeFolders';
+    const title = isRead ? '可读目录' : '可写目录';
+    const all = draft[scopeKey] === 'all';
+    const folders = draft[foldersKey];
+    const globalRoots = gPolicy[isRead ? 'read_root_folder_ids' : 'write_root_folder_ids'] || [];
+
+    return h('section', { class: 'scope-card' },
+      h('div', { class: 'scope-head' },
+        h('div', {},
+          h('h3', { class: 'scope-title' }, title),
+          h('span', { class: 'field-hint' }, isRead ? '限制搜索、列表、读取正文和下载范围' : '限制新建、编辑、移动与上传范围（与读取范围相互独立）')
+        ),
+        h('div', { class: 'segmented' },
+          h('button', {
+            type: 'button',
+            class: 'segmented-btn' + (all ? ' active' : ''),
+            onClick: () => { draft[scopeKey] = 'all'; render(); }
+          }, '整个云盘'),
+          h('button', {
+            type: 'button',
+            class: 'segmented-btn' + (!all ? ' active' : ''),
+            onClick: () => { draft[scopeKey] = 'selected'; render(); }
+          }, '指定文件夹')
+        )
+      ),
+      !all ? h('div', { class: 'toolbar' },
+        folders.length > 0
+          ? h('div', { class: 'folder-tags' },
+              folders.map((f, idx) => h('span', { class: 'folder-tag' },
+                svgEl('folder'),
+                h('span', {}, f.name || f.id),
+                h('code', { class: 'mono field-hint' }, f.id),
+                h('button', {
+                  type: 'button',
+                  'aria-label': '移除 ' + (f.name || f.id),
+                  onClick: () => { folders.splice(idx, 1); render(); }
+                }, '×')
+              ))
+            )
+          : h('span', { class: 'field-hint' }, '尚未选择文件夹（包含所选文件夹及其全部子目录）'),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          onClick: () => openFolderPicker(isRead ? '选择可读目录' : '选择可写目录', folders, (picked) => {
+            draft[foldersKey] = picked;
+          })
+        }, folders.length > 0 ? '修改选择' : '选择文件夹')
+      ) : null,
+      globalRoots.length > 0
+        ? h('span', { class: 'field-hint' }, '同时受服务器全局白名单取交集约束：' + globalRoots.join(', '))
+        : null
+    );
+  });
 }
 
-function renderDirectoryScope(parent, idPrefix, draft, direction) {
-  const reading = direction === "read";
-  const scopeKey = reading ? "readScope" : "writeScope";
-  const folders = reading ? draft.readFolders : draft.folders;
-  const label = reading ? "可读目录" : "可写目录";
-  const all = draft[scopeKey] === "all";
-  const { section, body } = group(label, all ? "整个云盘" : `已选择 ${folders.length} 个文件夹`);
-  const scope = el("div", "segmented-control");
-  scope.append(
-    createSegment(`${idPrefix}-${direction}-scope`, "selected", "指定文件夹", !all, false, () => {
-      draft[scopeKey] = "selected";
-      render();
-    }),
-    createSegment(`${idPrefix}-${direction}-scope`, "all", "整个云盘", all, false, () => {
-      draft[scopeKey] = "all";
-      render();
-    }),
-  );
-  body.append(row("访问范围", reading ? "限制搜索、列表、正文、链接和下载；范围外文件不可读取" : "限制新建、修改、移动等写操作；不会自动授予读取权限", scope, "wrap-mobile"));
-  if (!all) {
-    for (const [index, folder] of folders.entries()) {
-      const remove = el("button", "icon-button icon-button-small");
-      remove.type = "button";
-      remove.title = "移除";
-      remove.setAttribute("aria-label", `移除 ${folder.name || folder.id}`);
-      remove.append(icon(ICONS.trash));
-      remove.addEventListener("click", () => {
-        folders.splice(index, 1);
-        render();
-      });
-      const node = el("div", "row");
-      const main = el("div", "row-main");
-      appendText(main, "span", "row-title", folder.name || "（未命名文件夹）");
-      appendText(main, "span", "row-value", folder.id);
-      node.append(icon(ICONS.folder), main, remove);
-      body.append(node);
-    }
-    body.append(
-      row(
-        folders.length ? `已选择 ${folders.length} 个文件夹` : "尚未选择文件夹",
-        "可一次勾选多个；包含所选文件夹的全部子文件夹",
-        button(folders.length ? "修改选择" : "选择文件夹", "secondary", async () => {
-          const picked = await pickFolders(reading ? "选择可读目录" : "选择可写目录", folders);
-          if (picked) {
-            folders.splice(0, folders.length, ...picked);
+function renderPermissionFields(draft) {
+  const caps = app.overview?.capabilities || [];
+  return h('div', { class: 'view-stack' },
+    h('div', { class: 'field' },
+      h('label', { class: 'field-label' }, '功能授权模式'),
+      h('div', { class: 'segmented' },
+        h('button', {
+          type: 'button',
+          class: 'segmented-btn' + (draft.mode === 'capabilities' ? ' active' : ''),
+          onClick: () => {
+            draft.mode = 'capabilities';
+            if (draft.capabilities.length === 0) draft.capabilities = ['files.read'];
             render();
           }
-        }, ICONS.plus),
-        "wrap-mobile",
+        }, '按能力授权（推荐）'),
+        h('button', {
+          type: 'button',
+          class: 'segmented-btn' + (draft.mode === 'full' ? ' active' : ''),
+          onClick: () => { draft.mode = 'full'; render(); }
+        }, '全权限')
+      )
+    ),
+    draft.mode === 'capabilities' ? h('div', { class: 'field' },
+      h('label', { class: 'field-label' }, '可调用的工具能力组'),
+      h('div', { class: 'perm-grid' },
+        caps.map(cap => {
+          const checked = draft.capabilities.includes(cap.id);
+          const danger = DANGER_CAPS.has(cap.id);
+          return h('label', { class: 'perm-option' + (checked ? ' checked' : '') + (danger ? ' danger' : '') },
+            h('input', {
+              type: 'checkbox',
+              checked,
+              onChange: (e) => {
+                if (e.target.checked) draft.capabilities = [...new Set([...draft.capabilities, cap.id])];
+                else draft.capabilities = draft.capabilities.filter(x => x !== cap.id);
+                render();
+              }
+            }),
+            h('div', { class: 'perm-option-body' },
+              h('span', { class: 'perm-option-title' }, cap.label + ' (' + cap.id + ')'),
+              h('span', { class: 'perm-option-desc' }, cap.description)
+            )
+          );
+        })
+      )
+    ) : h('div', { class: 'callout warning' }, '全权限将开放新建、编辑、整份覆盖、分享与高级调用（仍受全局不可逆删除/公开分享开关及下方目录白名单限制）。'),
+    ...renderScopeEditor(draft)
+  );
+}
+
+function renderDashboard() {
+  const o = app.overview || {};
+  const kdocs = o.kdocs || {};
+  const clients = allClients();
+  const enabledClients = clients.filter(c => c.enabled);
+  const mcpUrl = o.mcp_url || (location.origin + '/mcp');
+  const since = Date.now() / 1000 - 86400;
+  const recentCalls = app.audit.filter(e => !String(e.tool || '').startsWith('admin.') && (e.ts || 0) >= since);
+  const failedCalls = recentCalls.filter(e => !e.ok).length;
+  const g = o.global_policy || {};
+  const job = o.wps_login;
+
+  return h('div', { class: 'view-stack overview-grid' },
+    o.env_token_set ? h('div', { class: 'callout warning' }, '.env 中配置了 WPS_MCP_KDOCS_TOKEN，优先级高于网页续期授权；如需完全使用网页续期授权，请移除该环境变量并重启容器。') : null,
+    renderLoginJobBanner(),
+
+    h('section', { class: 'card status-strip' },
+      h('div', { class: 'status-strip-left' },
+        h('div', { class: 'status-badges' },
+          h('span', { class: 'badge badge-success' }, h('span', { class: 'status-dot on' }), 'MCP 网关运行中'),
+          h('span', { class: 'badge ' + (kdocs.ok ? 'badge-success' : (kdocs.ok === false ? 'badge-danger' : 'badge-warning')) },
+            h('span', { class: 'status-dot ' + (kdocs.ok ? 'on' : (kdocs.ok === false ? 'off' : 'warn')) }),
+            kdocs.ok ? 'WPS 云文档已授权' : (kdocs.ok === false ? 'WPS 授权需续期' : 'WPS 状态待检测')
+          ),
+          o.oauth_enabled !== false ? h('span', { class: 'badge badge-accent' }, 'OAuth 2.1 (DCR + PKCE S256) 免密直连已启用') : null
+        ),
+        h('div', { class: 'endpoint-inline' },
+          h('span', { class: 'endpoint-label' }, '服务地址'),
+          h('code', { class: 'mono endpoint-value' }, mcpUrl),
+          h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => copyText(mcpUrl, ' MCP 地址') },
+            svgEl('copy'), h('span', {}, '复制地址')
+          )
+        )
       ),
+      h('div', { class: 'status-strip-actions' },
+        h('button', { type: 'button', class: 'btn btn-sm', disabled: app.checking, onClick: runWpsCheck },
+          svgEl('flask'), h('span', {}, app.checking ? '检测中...' : '立即检测')
+        ),
+        h('button', { type: 'button', class: 'btn btn-sm', disabled: app.reauthing || Boolean(job && !job.done), onClick: startWpsReauth },
+          svgEl('cloud'), h('span', {}, '重新授权 WPS')
+        ),
+        h('button', { type: 'button', class: 'btn btn-primary btn-sm', onClick: () => { navigate('clients'); openCreateTokenModal(); } },
+          svgEl('plus'), h('span', {}, '新建客户端令牌')
+        )
+      )
+    ),
+
+    h('section', { class: 'kpi-grid' },
+      h('div', { class: 'kpi-card clickable', onClick: () => navigate('clients') },
+        h('div', { class: 'kpi-head' }, h('span', {}, '有效客户端授权'), svgEl('key')),
+        h('div', { class: 'kpi-value' }, enabledClients.length + ' / ' + clients.length),
+        h('div', { class: 'kpi-meta' }, 'OAuth ' + clients.filter(c => c.kind === 'oauth').length + ' · Bearer 令牌 ' + clients.filter(c => c.kind === 'token').length)
+      ),
+      h('div', { class: 'kpi-card clickable', onClick: () => navigate('wps') },
+        h('div', { class: 'kpi-head' }, h('span', {}, 'WPS 云盘连接'), svgEl('cloud')),
+        h('div', { class: 'kpi-value' }, kdocs.ok ? '已连接' : (kdocs.ok === false ? '需续期' : '待检测')),
+        h('div', { class: 'kpi-meta' }, '凭据来源：' + (o.token_source || 'cli-store'))
+      ),
+      h('div', { class: 'kpi-card clickable', onClick: () => navigate('logs') },
+        h('div', { class: 'kpi-head' }, h('span', {}, '近 24 小时调用'), svgEl('activity')),
+        h('div', { class: 'kpi-value' }, String(recentCalls.length)),
+        h('div', { class: 'kpi-meta' }, failedCalls > 0 ? ('含 ' + failedCalls + ' 次拒绝或失败') : '全部调用均正常完成')
+      ),
+      h('div', { class: 'kpi-card clickable', onClick: () => navigate('logs') },
+        h('div', { class: 'kpi-head' }, h('span', {}, '审计记录总数'), svgEl('shield')),
+        h('div', { class: 'kpi-value' }, String(app.audit.length)),
+        h('div', { class: 'kpi-meta' }, '不记录文档正文与任何密钥')
+      )
+    ),
+
+    h('section', { class: 'grid-2' },
+      h('div', { class: 'card' },
+        h('div', { class: 'card-header' },
+          h('div', {},
+            h('h2', { class: 'card-title' }, svgEl('key'), h('span', {}, '已授权客户端概览')),
+            h('p', { class: 'card-subtitle' }, '按客户端独立控制 7 类文档能力与可读/可写文件夹范围')
+          ),
+          h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => navigate('clients') }, h('span', {}, '管理全部'), svgEl('arrow'))
+        ),
+        clients.length === 0
+          ? h('div', { class: 'empty-state' },
+              h('div', { class: 'empty-state-icon' }, svgEl('key')),
+              h('div', { class: 'empty-state-title' }, '暂无客户端凭据'),
+              h('div', { class: 'empty-state-desc' }, '在 ChatGPT / Claude / Gemini 填写 /mcp 地址直接免密登录，或新建客户端令牌。')
+            )
+          : h('div', { class: 'list-rows' },
+              clients.slice(0, 6).map(c => h('div', { class: 'list-row' },
+                h('div', { class: 'list-row-main' },
+                  h('div', { class: 'list-row-title truncate' }, c.label),
+                  h('div', { class: 'list-row-meta' },
+                    h('span', {}, c.kind === 'oauth' ? ('OAuth · ' + c.providerLabel) : 'Bearer 令牌'),
+                    h('span', {}, '·'),
+                    h('span', {}, c.access.mode === 'full' ? '全权限' : ((c.access.capabilities || []).length + ' 项能力')),
+                    h('span', {}, '·'),
+                    h('span', {}, c.access.write_scope === 'selected' ? ('可写 ' + (c.access.write_folders?.length || 0) + ' 个目录') : '全盘可写')
+                  )
+                ),
+                h('div', { class: 'list-row-right' },
+                  h('span', { class: 'badge ' + (c.enabled ? 'badge-success' : 'badge-warning') }, c.enabled ? '已启用' : '已停用')
+                )
+              ))
+            )
+      ),
+      h('div', { class: 'card' },
+        h('div', { class: 'card-header' },
+          h('div', {},
+            h('h2', { class: 'card-title' }, svgEl('logs'), h('span', {}, '最近调用与管理审计')),
+            h('p', { class: 'card-subtitle' }, '实时记录工具调用、目录越权拦截与控制台变更')
+          ),
+          h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => navigate('logs') }, h('span', {}, '查看全部'), svgEl('arrow'))
+        ),
+        app.audit.length === 0
+          ? h('div', { class: 'empty-state' },
+              h('div', { class: 'empty-state-icon' }, svgEl('logs')),
+              h('div', { class: 'empty-state-title' }, '暂无审计日志'),
+              h('div', { class: 'empty-state-desc' }, '连接 MCP 客户端并发起查询后会自动记录工具调用摘要。')
+            )
+          : h('div', { class: 'list-rows' },
+              app.audit.slice(0, 6).map(e => h('div', { class: 'list-row' },
+                h('div', { class: 'list-row-main' },
+                  h('div', { class: 'list-row-title mono truncate' }, AUDIT_LABELS[e.tool] || e.tool),
+                  h('div', { class: 'list-row-meta truncate' }, '调用方：' + (e.caller || 'admin') + (e.error ? (' · ' + e.error) : ''))
+                ),
+                h('div', { class: 'list-row-right' },
+                  h('span', { class: 'badge ' + (e.ok ? 'badge-success' : 'badge-danger') }, e.ok ? '成功' : '拦截'),
+                  h('span', { class: 'row-time num' }, fmtSec(e.ts))
+                )
+              ))
+            )
+      )
+    ),
+
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('h2', { class: 'card-title' }, '全局安全边界与运行参数'),
+        h('span', { class: 'badge badge-info mono' }, 'v' + (o.version || '0.1.0') + ' · Scope: ' + (o.oauth?.scope || 'wps'))
+      ),
+      h('div', { class: 'policy-grid' },
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '全局读取根目录'),
+          h('span', { class: 'policy-val mono' }, (g.read_root_folder_ids || []).length ? g.read_root_folder_ids.join(', ') : '不限制（按凭据控制）')
+        ),
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '全局写入根目录'),
+          h('span', { class: 'policy-val mono' }, (g.write_root_folder_ids || []).length ? g.write_root_folder_ids.join(', ') : '不限制（按凭据控制）')
+        ),
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '不可逆删除 / 整份覆盖'),
+          h('span', { class: 'policy-val' }, g.allow_destructive ? '已允许' : '默认强制拦截')
+        ),
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '公开分享 (anyone)'),
+          h('span', { class: 'policy-val' }, g.allow_public_share ? '已允许' : '默认强制禁止')
+        )
+      )
+    )
+  );
+}
+
+function renderWpsConnection() {
+  const o = app.overview || {};
+  const kdocs = o.kdocs || {};
+  const g = o.global_policy || {};
+  const job = o.wps_login;
+
+  return h('div', { class: 'view-stack' },
+    renderLoginJobBanner(),
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, svgEl('cloud'), h('span', {}, '金山文档 / WPS 个人云盘授权状态')),
+          h('p', { class: 'card-subtitle' }, '底层通过官方 kdocs-cli 加密保存登录态，无需手动复制粘贴 Token 即可随时网页续期')
+        ),
+        h('div', { class: 'toolbar-group' },
+          h('button', { type: 'button', class: 'btn', disabled: app.checking, onClick: runWpsCheck },
+            svgEl('flask'), h('span', {}, app.checking ? '检测中...' : '立即检测')
+          ),
+          h('button', { type: 'button', class: 'btn btn-primary', disabled: app.reauthing || Boolean(job && !job.done), onClick: startWpsReauth },
+            svgEl('cloud'), h('span', {}, '重新授权 WPS')
+          )
+        )
+      ),
+      h('div', { class: 'policy-grid' },
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '当前连通状态'),
+          h('span', { class: 'policy-val' }, kdocs.ok ? '已授权且可正常读写' : (kdocs.error || '未授权或已过期'))
+        ),
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, 'Token 存储来源'),
+          h('span', { class: 'policy-val mono' }, o.token_source || 'cli-store')
+        ),
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '最近检测时间'),
+          h('span', { class: 'policy-val num' }, fmtSec(kdocs.checked_at))
+        ),
+        h('div', { class: 'policy-item' },
+          h('span', { class: 'policy-label' }, '深度健康检查端点'),
+          h('span', { class: 'policy-val mono' }, '/healthz?deep=1')
+        )
+      )
+    ),
+
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, svgEl('shield'), h('span', {}, '服务器全局安全开关（.env 级硬边界）')),
+          h('p', { class: 'card-subtitle' }, '对所有 OAuth 客户端与 Bearer 令牌强制生效，包含授予「全权限」的客户端')
+        )
+      ),
+      h('div', { class: 'table-wrap' },
+        h('table', { class: 'data-table' },
+          h('thead', {}, h('tr', {}, h('th', {}, '策略项'), h('th', {}, '当前状态'), h('th', {}, '安全作用'))),
+          h('tbody', {},
+            h('tr', {},
+              h('td', {}, h('strong', {}, '全局可读根目录')),
+              h('td', { class: 'mono' }, (g.read_root_folder_ids || []).length ? g.read_root_folder_ids.join(', ') : '不限制'),
+              h('td', {}, '与单个凭据的「可读目录」取交集')
+            ),
+            h('tr', {},
+              h('td', {}, h('strong', {}, '全局可写根目录')),
+              h('td', { class: 'mono' }, (g.write_root_folder_ids || []).length ? g.write_root_folder_ids.join(', ') : '不限制'),
+              h('td', {}, '与单个凭据的「可写目录」取交集，新建与修改仅允许落在该白名单内')
+            ),
+            h('tr', {},
+              h('td', {}, h('strong', {}, '删除 / 整份覆盖类操作')),
+              h('td', {}, h('span', { class: 'badge ' + (g.allow_destructive ? 'badge-warning' : 'badge-success') }, g.allow_destructive ? '已开启' : '已拦截')),
+              h('td', {}, '默认拦截 block_delete、delete_range_data、replace_file_content 等不可逆覆盖')
+            ),
+            h('tr', {},
+              h('td', {}, h('strong', {}, '公开分享链接 (anyone)')),
+              h('td', {}, h('span', { class: 'badge ' + (g.allow_public_share ? 'badge-warning' : 'badge-success') }, g.allow_public_share ? '已允许' : '已禁止')),
+              h('td', {}, '防止 AI 客户端将私有云文档生成互联网任何人可访问的分享链接')
+            ),
+            h('tr', {},
+              h('td', {}, h('strong', {}, '通用原子接口 kdocs_call')),
+              h('td', {}, h('span', { class: 'badge ' + (g.generic_call ? 'badge-info' : '') }, g.generic_call ? '已启用' : '已关闭')),
+              h('td', {}, '允许具备 advanced.call 权限的客户端调用 600+ 官方原子排版与多维表能力')
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+function renderClients() {
+  const clients = allClients();
+  const list = clients.filter(c => app.clientFilter === 'all' || c.kind === app.clientFilter);
+  const counts = {
+    all: clients.length,
+    oauth: clients.filter(c => c.kind === 'oauth').length,
+    token: clients.filter(c => c.kind === 'token').length
+  };
+  const envKeys = app.creds?.env_keys || [];
+
+  return h('div', { class: 'view-stack' },
+    h('div', { class: 'toolbar' },
+      h('div', { class: 'toolbar-group' },
+        h('div', { class: 'segmented', role: 'tablist', 'aria-label': '客户端类型筛选' },
+          [['all', '全部', counts.all], ['oauth', 'OAuth 授权', counts.oauth], ['token', 'Bearer 令牌', counts.token]].map(([id, label, cnt]) =>
+            h('button', {
+              type: 'button',
+              class: 'segmented-btn' + (app.clientFilter === id ? ' active' : ''),
+              onClick: () => { app.clientFilter = id; render(); }
+            }, h('span', {}, label), h('span', { class: 'segmented-count' }, String(cnt)))
+          )
+        )
+      ),
+      h('div', { class: 'toolbar-group' },
+        h('button', { type: 'button', class: 'btn', onClick: () => navigate('settings') },
+          svgEl('shield'), h('span', {}, '默认 OAuth 权限')
+        ),
+        app.overview?.oauth_enabled !== false ? h('button', { type: 'button', class: 'btn', onClick: openCreateOAuthModal },
+          svgEl('plus'), h('span', {}, '预建 OAuth 凭据')
+        ) : null,
+        h('button', { type: 'button', class: 'btn btn-primary', onClick: openCreateTokenModal },
+          svgEl('plus'), h('span', {}, '新建客户端令牌')
+        )
+      )
+    ),
+
+    h('div', { class: 'card' },
+      list.length === 0
+        ? h('div', { class: 'empty-state' },
+            h('div', { class: 'empty-state-icon' }, svgEl('key')),
+            h('div', { class: 'empty-state-title' }, '暂无匹配的客户端授权'),
+            h('div', { class: 'empty-state-desc' }, '支持在 ChatGPT / Claude / Gemini 中直接通过 OAuth 2.1 免填密钥登录，或点击右上角新建客户端令牌。')
+          )
+        : h('div', { class: 'client-list' },
+            list.map(c => {
+              const acc = c.access || {};
+              const isPublicOAuth = c.kind === 'oauth' && !c.managed;
+              return h('div', { class: 'client-row' + (c.enabled ? '' : ' disabled') },
+                h('div', { class: 'client-main' },
+                  h('div', { class: 'client-title-line' },
+                    h('span', { class: 'client-name' }, c.label),
+                    h('span', { class: 'badge ' + (c.kind === 'oauth' ? 'badge-info' : 'badge-accent') },
+                      c.kind === 'oauth' ? ('OAuth · ' + c.providerLabel) : 'Bearer 令牌'
+                    ),
+                    isPublicOAuth ? h('span', { class: 'badge' }, 'DCR 免密直连') : null,
+                    c.kind === 'oauth' && c.managed ? h('span', { class: 'badge' }, '预建机密凭据') : null,
+                    h('span', { class: 'badge ' + (c.enabled ? 'badge-success' : 'badge-warning') }, c.enabled ? '已启用' : '已停用'),
+                    h('span', { class: 'badge ' + (acc.mode === 'full' ? 'badge-warning' : 'badge-accent') }, acc.mode === 'full' ? '全权限' : '按能力授权'),
+                    h('span', { class: 'badge' }, acc.read_scope === 'selected' ? ('可读 ' + (acc.read_folders?.length || 0) + ' 个文件夹') : '全盘可读'),
+                    h('span', { class: 'badge' }, acc.write_scope === 'selected' ? ('可写 ' + (acc.write_folders?.length || 0) + ' 个文件夹') : '全盘可写')
+                  ),
+                  h('div', { class: 'client-perms' },
+                    acc.mode === 'full'
+                      ? h('span', { class: 'badge badge-warning' }, '已授权全部精选工具与高级调用')
+                      : (acc.capabilities || []).map(capId => {
+                          const meta = (app.overview?.capabilities || []).find(x => x.id === capId);
+                          return h('span', { class: 'badge ' + (DANGER_CAPS.has(capId) ? 'badge-danger' : '') },
+                            h('span', { class: 'mono' }, capId),
+                            meta ? h('span', {}, meta.label) : null
+                          );
+                        }),
+                    acc.read_scope === 'selected' ? (acc.read_folders || []).slice(0, 3).map(f => h('span', { class: 'badge badge-info' }, '读: ' + (f.name || f.id))) : null,
+                    acc.write_scope === 'selected' ? (acc.write_folders || []).slice(0, 3).map(f => h('span', { class: 'badge badge-accent' }, '写: ' + (f.name || f.id))) : null
+                  ),
+                  h('div', { class: 'client-meta' },
+                    h('span', { class: 'mono' }, 'ID: ' + c.id),
+                    c.lastUsedAt ? h('span', {}, '· 最近调用 ' + fmtSec(c.lastUsedAt)) : null,
+                    c.redirectUris?.length ? h('span', { class: 'truncate' }, '· 回调 ' + c.redirectUris[0]) : null
+                  )
+                ),
+                h('div', { class: 'client-actions' },
+                  h('button', { type: 'button', class: 'btn btn-sm', onClick: () => openEditModal(c) }, svgEl('edit'), h('span', {}, '编辑权限')),
+                  h('button', {
+                    type: 'button',
+                    class: 'btn btn-sm',
+                    onClick: async () => {
+                      try {
+                        if (c.kind === 'token') await mutate('/keys/' + encodeURIComponent(c.id), 'PATCH', { enabled: !c.enabled });
+                        else await mutate('/oauth', 'PATCH', { client_id: c.id, enabled: !c.enabled });
+                        toast(c.enabled ? '已停用凭据' : '已启用凭据', 'success');
+                        await loadAll(true);
+                      } catch (err) { toast(err.message, 'error'); }
+                    }
+                  }, h('span', {}, c.enabled ? '停用' : '启用')),
+                  (c.kind === 'token' || c.managed) ? h('button', {
+                    type: 'button',
+                    class: 'btn btn-sm',
+                    onClick: async () => {
+                      if (!confirm('旧密钥将立即失效，确认轮换「' + c.label + '」的密钥？')) return;
+                      try {
+                        if (c.kind === 'token') {
+                          const res = await mutate('/keys/' + encodeURIComponent(c.id) + '/rotate', 'POST', {});
+                          app.modal = { type: 'secret', kind: 'token', label: c.label, clientId: c.id, secret: res.token };
+                        } else {
+                          const res = await mutate('/oauth/rotate', 'POST', { client_id: c.id });
+                          app.modal = { type: 'secret', kind: 'oauth', label: c.label, clientId: c.id, secret: res.client_secret };
+                        }
+                        toast('已生成新密钥', 'success');
+                        await loadAll(true);
+                      } catch (err) { toast(err.message, 'error'); }
+                    }
+                  }, svgEl('refresh'), h('span', {}, c.kind === 'token' ? '重置令牌' : '轮换密钥')) : null,
+                  h('button', {
+                    type: 'button',
+                    class: 'btn btn-danger-ghost btn-sm',
+                    onClick: () => { app.modal = { type: 'revoke', client: c, submitting: false }; render(); }
+                  }, svgEl('trash'), h('span', {}, '吊销'))
+                )
+              );
+            })
+          )
+    ),
+
+    envKeys.length > 0 ? h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, '环境变量静态密钥 (.env WPS_MCP_STATIC_KEYS)'),
+          h('p', { class: 'card-subtitle' }, '在服务器 .env 中只读配置，默认拥有全权限')
+        )
+      ),
+      h('div', { class: 'list-rows' },
+        envKeys.map(k => h('div', { class: 'list-row' },
+          h('div', { class: 'list-row-main' },
+            h('div', { class: 'list-row-title mono' }, k.name),
+            h('div', { class: 'list-row-meta' }, '修改或停用请编辑服务器 .env 后重启容器')
+          ),
+          h('span', { class: 'badge badge-warning' }, '静态全权限')
+        ))
+      )
+    ) : null
+  );
+}
+
+function buildBearerSnippet(format, token) {
+  const secret = token || EXAMPLE_KEY;
+  const url = app.overview?.mcp_url || (location.origin + '/mcp');
+  if (format === 'codex') {
+    return [
+      '# ~/.codex/config.toml',
+      '[mcp_servers.wps]',
+      'url = "' + url + '"',
+      'bearer_token_env_var = "WPS_MCP_TOKEN"',
+      'tool_timeout_sec = 180',
+      '',
+      '# 运行前设置环境变量: export WPS_MCP_TOKEN=' + secret
+    ].join('\n');
+  }
+  const server = { type: 'http', url, headers: { Authorization: 'Bearer ' + secret } };
+  if (format === 'http') return JSON.stringify(server, null, 2);
+  return JSON.stringify({ mcpServers: { wps: server } }, null, 2);
+}
+
+function renderGuide() {
+  const o = app.overview || {};
+  const mcpUrl = o.mcp_url || (location.origin + '/mcp');
+  const oauthJson = JSON.stringify({ mcpServers: { wps: { url: mcpUrl } } }, null, 2);
+  const caps = o.capabilities || [];
+
+  return h('div', { class: 'view-stack' },
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, svgEl('flask'), h('span', {}, 'MCP 服务端点与连通性检测')),
+          h('p', { class: 'card-subtitle' }, '支持 OAuth 2.1 (DCR / CIMD + PKCE S256) 免密直连与按客户端独立签发的 Bearer 令牌')
+        ),
+        h('button', { type: 'button', class: 'btn btn-primary', disabled: app.checking, onClick: runWpsCheck },
+          svgEl('flask'), h('span', {}, app.checking ? '检测中...' : '立即检测 WPS 连通性')
+        )
+      ),
+      h('div', { class: 'card-body view-stack' },
+        h('div', { class: 'endpoint-box' },
+          h('span', { class: 'endpoint-tag' }, 'Streamable HTTP'),
+          h('code', { class: 'mono endpoint-url' }, mcpUrl),
+          h('button', { type: 'button', class: 'btn btn-sm', onClick: () => copyText(mcpUrl, ' MCP 地址') }, svgEl('copy'), h('span', {}, '复制地址'))
+        ),
+        o.sse_url ? h('div', { class: 'endpoint-box' },
+          h('span', { class: 'endpoint-tag' }, 'Legacy SSE'),
+          h('code', { class: 'mono endpoint-url' }, o.sse_url),
+          h('button', { type: 'button', class: 'btn btn-sm', onClick: () => copyText(o.sse_url, ' SSE 地址') }, svgEl('copy'), h('span', {}, '复制 SSE'))
+        ) : null
+      )
+    ),
+
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, '客户端接入配置'),
+          h('p', { class: 'card-subtitle' }, 'ChatGPT 网页版、Claude、Gemini、Codex CLI 推荐使用 OAuth 2.1 免填密钥直接登录')
+        ),
+        h('div', { class: 'segmented' },
+          h('button', { type: 'button', class: 'segmented-btn' + (app.guideTab === 'oauth' ? ' active' : ''), onClick: () => { app.guideTab = 'oauth'; render(); } }, 'OAuth 2.1（免密钥推荐）'),
+          h('button', { type: 'button', class: 'segmented-btn' + (app.guideTab === 'bearer' ? ' active' : ''), onClick: () => { app.guideTab = 'bearer'; render(); } }, 'Bearer Token')
+        )
+      ),
+      app.guideTab === 'oauth'
+        ? h('div', { class: 'card-body view-stack' },
+            h('ol', { class: 'steps-list' },
+              h('li', {}, '在 ChatGPT 网页版、Claude、Gemini 网页版或 Codex CLI 中，直接填写远程 MCP 地址 ', h('code', { class: 'mono' }, mcpUrl), '，认证方式选择 OAuth（Client ID 与 Client Secret 留空即可）。'),
+              h('li', {}, '浏览器会自动发现授权端点并弹出本网关登录页，输入管理员网关密码确认授权。'),
+              h('li', {}, '首次连接后，凭据会自动出现在 ', h('button', { type: 'button', class: 'inline-link', onClick: () => navigate('clients') }, '「客户端授权」'), ' 列表中，可随时调整功能能力与可读/可写文件夹白名单。')
+            ),
+            h('div', { class: 'code-block' },
+              h('div', { class: 'code-block-header' },
+                h('span', {}, 'OAuth 2.1 自动发现配置 (Scope: ' + (o.oauth?.scope || 'wps') + ')'),
+                h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => copyText(oauthJson, ' OAuth 配置') }, svgEl('copy'), h('span', {}, '复制'))
+              ),
+              h('pre', {}, oauthJson)
+            )
+          )
+        : h('div', { class: 'card-body view-stack' },
+            h('div', { class: 'toolbar' },
+              h('span', { class: 'field-hint' }, '适用于小米手机、LobeHub、Cursor 或脚本；在「客户端授权」点击「新建客户端令牌」生成 wpsk_ 令牌'),
+              h('div', { class: 'segmented' },
+                [['mcpServers', 'mcpServers'], ['http', 'HTTP 配置'], ['codex', 'Codex CLI']].map(([k, lbl]) =>
+                  h('button', { type: 'button', class: 'segmented-btn' + (app.configFormat === k ? ' active' : ''), onClick: () => { app.configFormat = k; render(); } }, lbl)
+                )
+              )
+            ),
+            h('div', { class: 'code-block' },
+              h('div', { class: 'code-block-header' },
+                h('span', {}, app.configFormat),
+                h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => copyText(buildBearerSnippet(app.configFormat), '配置') }, svgEl('copy'), h('span', {}, '复制'))
+              ),
+              h('pre', {}, buildBearerSnippet(app.configFormat))
+            )
+          )
+    ),
+
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, 'WPS 云文档能力分组矩阵'),
+          h('p', { class: 'card-subtitle' }, '未授权能力对应的工具会自动从 tools/list 隐藏，并在每次调用时校验可读/可写目录白名单')
+        )
+      ),
+      h('div', { class: 'table-wrap' },
+        h('table', { class: 'data-table' },
+          h('thead', {}, h('tr', {}, h('th', {}, '能力 ID'), h('th', {}, '名称'), h('th', {}, '说明与包含工具'))),
+          h('tbody', {}, caps.map(c => h('tr', {},
+            h('td', {}, h('span', { class: 'badge mono ' + (DANGER_CAPS.has(c.id) ? 'badge-danger' : 'badge-accent') }, c.id)),
+            h('td', {}, h('strong', {}, c.label)),
+            h('td', {}, c.description + '（' + (c.tools || []).join(', ') + '）')
+          )))
+        )
+      )
+    )
+  );
+}
+
+function renderLogs() {
+  const q = app.auditQuery.trim().toLowerCase();
+  const filtered = app.audit.filter(e => {
+    const tool = String(e.tool || '');
+    if (app.auditFilter === 'mcp' && tool.startsWith('admin.')) return false;
+    if (app.auditFilter === 'admin' && !tool.startsWith('admin.')) return false;
+    if (app.auditFilter === 'failed' && e.ok) return false;
+    if (!q) return true;
+    const hay = [tool, AUDIT_LABELS[tool] || '', e.caller || '', e.error || '', JSON.stringify(e.params || {})].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  return h('div', { class: 'view-stack' },
+    h('div', { class: 'toolbar' },
+      h('div', { class: 'toolbar-group' },
+        h('div', { class: 'segmented' },
+          [['all', '全部'], ['mcp', 'MCP 调用'], ['admin', '管理操作'], ['failed', '仅失败']].map(([id, lbl]) =>
+            h('button', {
+              type: 'button',
+              class: 'segmented-btn' + (app.auditFilter === id ? ' active' : ''),
+              onClick: () => { app.auditFilter = id; render(); }
+            }, lbl)
+          )
+        ),
+        h('div', { class: 'search-box' },
+          svgEl('search'),
+          h('input', {
+            type: 'search',
+            class: 'input',
+            placeholder: '搜索工具名、调用方或文件 ID...',
+            value: app.auditQuery,
+            onInput: (e) => { app.auditQuery = e.target.value; render(); }
+          })
+        )
+      ),
+      h('span', { class: 'badge num' }, '显示 ' + filtered.length + ' / ' + app.audit.length + ' 条')
+    ),
+
+    h('div', { class: 'card' },
+      filtered.length === 0
+        ? h('div', { class: 'empty-state' },
+            h('div', { class: 'empty-state-icon' }, svgEl('logs')),
+            h('div', { class: 'empty-state-title' }, '暂无匹配的日志记录'),
+            h('div', { class: 'empty-state-desc' }, '日志仅记录调用元数据，不保存文档正文内容或访问令牌。')
+          )
+        : h('div', { class: 'table-wrap' },
+            h('table', { class: 'data-table' },
+              h('thead', {}, h('tr', {}, h('th', {}, '时间'), h('th', {}, '工具 / 操作'), h('th', {}, '调用方'), h('th', {}, '参数摘要 / 错误'), h('th', {}, '状态'))),
+              h('tbody', {}, filtered.map(e => {
+                const summary = Object.entries(e.params || {}).map(([k, v]) => k + '=' + (typeof v === 'string' ? v : JSON.stringify(v))).join(' ');
+                return h('tr', {},
+                  h('td', { class: 'num' }, fmtSec(e.ts)),
+                  h('td', {}, h('code', { class: 'mono' }, AUDIT_LABELS[e.tool] || e.tool)),
+                  h('td', { class: 'mono' }, e.caller || 'admin'),
+                  h('td', { class: 'mono' }, [summary, e.error || ''].filter(Boolean).join(' · ') || '—'),
+                  h('td', {}, h('span', { class: 'badge ' + (e.ok ? 'badge-success' : 'badge-danger') }, e.ok ? '成功' : '拦截'))
+                );
+              }))
+            )
+          )
+    )
+  );
+}
+
+function renderSettings() {
+  const pwInfo = app.overview?.password || { source: 'env', min_length: 10 };
+  if (!app.defaultsDraft && app.creds?.defaults) {
+    app.defaultsDraft = {
+      enabled: app.creds.defaults.oauth_enabled !== false,
+      ...cloneAccessDraft(app.creds.defaults.oauth_access)
+    };
+  }
+  const d = app.defaultsDraft;
+
+  return h('div', { class: 'view-stack' },
+    d ? h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, svgEl('shield'), h('span', {}, '新 OAuth 客户端默认权限')),
+          h('p', { class: 'card-subtitle' }, '适用于通过 OAuth 2.1 自动注册（DCR / CIMD）首次接入的客户端，不影响已有凭据')
+        ),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-primary',
+          disabled: app.savingDefaults,
+          onClick: async () => {
+            const err = validateAccessDraft(d);
+            if (err) { toast(err, 'error'); return; }
+            app.savingDefaults = true;
+            render();
+            try {
+              await mutate('/defaults', 'PUT', {
+                oauth_enabled: d.enabled,
+                oauth_access: buildAccessPayload(d)
+              });
+              toast('默认 OAuth 权限已保存', 'success');
+              app.defaultsDraft = null;
+              await loadAll(true);
+            } catch (e) {
+              toast(e.message, 'error');
+            } finally {
+              app.savingDefaults = false;
+              render();
+            }
+          }
+        }, app.savingDefaults ? '保存中...' : '保存默认权限')
+      ),
+      h('div', { class: 'card-body view-stack' },
+        h('div', { class: 'appearance-row-switch' },
+          h('span', {}, '新客户端完成网关密码登录后立即可用（关闭则默认停用，需管理员手动启用）'),
+          h('button', {
+            type: 'button',
+            role: 'switch',
+            class: 'switch',
+            'aria-checked': String(d.enabled),
+            onClick: () => { d.enabled = !d.enabled; render(); }
+          })
+        ),
+        renderPermissionFields(d)
+      )
+    ) : null,
+
+    h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, svgEl('settings'), h('span', {}, '修改网关管理员密码')),
+          h('p', { class: 'card-subtitle' },
+            pwInfo.source === 'console'
+              ? ('当前使用控制台修改后的密码（更新于 ' + fmtSec(pwInfo.changed_at) + '）；修改后其他管理会话立即退出，已授权客户端不受影响')
+              : '当前使用服务器 .env 中的密码；修改后将保存 Argon2 哈希至 data/admin_password_hash'
+          )
+        ),
+        h('span', { class: 'badge badge-info' }, '当前会话到期 ' + fmtSec(app.sessionExpiresAt))
+      ),
+      h('form', {
+        class: 'card-body view-stack',
+        onSubmit: async (e) => {
+          e.preventDefault();
+          const f = app.pwForm;
+          f.error = '';
+          if (f.next.length < (pwInfo.min_length || 10)) {
+            f.error = '新密码长度至少 ' + (pwInfo.min_length || 10) + ' 个字符';
+            render();
+            return;
+          }
+          if (f.next !== f.confirm) {
+            f.error = '两次输入的新密码不一致';
+            render();
+            return;
+          }
+          f.saving = true;
+          render();
+          try {
+            const res = await mutate('/password', 'POST', { current: f.current, new: f.next });
+            app.csrf = res.csrf || app.csrf;
+            app.pwForm = { current: '', next: '', confirm: '', saving: false, error: '' };
+            toast('网关密码已更新，其他浏览器会话已退出', 'success');
+            await loadAll(true);
+          } catch (err) {
+            f.saving = false;
+            f.error = err.message;
+            render();
+          }
+        }
+      },
+        app.pwForm.error ? h('div', { class: 'callout error', role: 'alert' }, app.pwForm.error) : null,
+        h('div', { class: 'grid-2' },
+          h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, '当前密码'),
+            h('input', {
+              type: 'password',
+              class: 'input',
+              required: true,
+              autocomplete: 'current-password',
+              value: app.pwForm.current,
+              onInput: (e) => { app.pwForm.current = e.target.value; }
+            })
+          ),
+          h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, '新密码（至少 ' + (pwInfo.min_length || 10) + ' 位）'),
+            h('input', {
+              type: 'password',
+              class: 'input',
+              required: true,
+              autocomplete: 'new-password',
+              value: app.pwForm.next,
+              onInput: (e) => { app.pwForm.next = e.target.value; }
+            })
+          )
+        ),
+        h('div', { class: 'field' },
+          h('label', { class: 'field-label' }, '确认新密码'),
+          h('input', {
+            type: 'password',
+            class: 'input',
+            required: true,
+            autocomplete: 'new-password',
+            value: app.pwForm.confirm,
+            onInput: (e) => { app.pwForm.confirm = e.target.value; }
+          })
+        ),
+        h('div', {},
+          h('button', { type: 'submit', class: 'btn btn-primary', disabled: app.pwForm.saving }, app.pwForm.saving ? '修改中...' : '修改密码')
+        )
+      )
+    )
+  );
+}
+
+function renderModal() {
+  const m = app.modal;
+  if (!m) return null;
+
+  if (m.type === 'secret') {
+    const isToken = m.kind === 'token';
+    return h('div', { class: 'modal-backdrop', onClick: (e) => { if (e.target === e.currentTarget) { app.modal = null; render(); } } },
+      h('div', { class: 'modal-panel modal-sm', role: 'dialog', 'aria-modal': 'true' },
+        h('div', { class: 'modal-header' },
+          h('div', {},
+            h('h3', { class: 'modal-title' }, isToken ? '请保存客户端令牌' : '请保存 OAuth Client Secret'),
+            h('p', { class: 'modal-subtitle' }, '「' + m.label + '」的密钥仅显示一次，服务端只保存 SHA-256 哈希')
+          )
+        ),
+        h('div', { class: 'modal-body' },
+          !isToken ? h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, 'Client ID'),
+            h('div', { class: 'endpoint-box' },
+              h('code', { class: 'mono endpoint-url' }, m.clientId),
+              h('button', { type: 'button', class: 'btn btn-sm', onClick: () => copyText(m.clientId, ' Client ID') }, svgEl('copy'), h('span', {}, '复制'))
+            )
+          ) : null,
+          h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, isToken ? 'Bearer API Key' : 'Client Secret'),
+            h('div', { class: 'endpoint-box' },
+              h('code', { class: 'mono endpoint-url' }, m.secret),
+              h('button', { type: 'button', class: 'btn btn-primary btn-sm', onClick: () => copyText(m.secret, '密钥') }, svgEl('copy'), h('span', {}, '复制'))
+            )
+          ),
+          isToken ? h('div', { class: 'code-block' },
+            h('div', { class: 'code-block-header' },
+              h('span', {}, 'mcpServers 配置'),
+              h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => copyText(buildBearerSnippet('mcpServers', m.secret), '配置') }, svgEl('copy'), h('span', {}, '复制配置'))
+            ),
+            h('pre', {}, buildBearerSnippet('mcpServers', m.secret))
+          ) : null
+        ),
+        h('div', { class: 'modal-footer' },
+          h('div', { class: 'modal-footer-right' },
+            h('button', { type: 'button', class: 'btn btn-primary', onClick: () => { app.modal = null; render(); } }, '我已保存')
+          )
+        )
+      )
     );
   }
-  const g = state.overview.global_policy[`${direction}_root_folder_ids`] || [];
-  if (g.length) body.append(row(`全局${label}`, `同时受 .env 限制：${g.join(", ")}`, badge("取交集", "warn"), "disabled"));
-  parent.append(section);
-}
 
-function renderDangerZone(parent, credential) {
-  const oauth = credential.kind === "oauth";
-  const { section, body } = group("危险操作");
-  section.classList.add("danger-zone");
-  body.append(
-    row(
-      oauth ? (credential.managed ? "删除凭据" : "移除客户端") : "删除 Key",
-      oauth
-        ? credential.managed
-          ? "删除该 Client ID，使用它的客户端将无法再授权，且无法恢复"
-          : "清除该客户端的权限设置；它再次连接时会按默认权限重新登记。要立即阻止访问请使用停用"
-        : "删除后使用该 Key 的客户端立即无法访问，且无法恢复",
-      button(oauth && !credential.managed ? "移除" : "删除", "danger", () =>
-        confirmAction(`删除「${credential.label}」`, "该操作无法撤销，凭据的权限设置也会一并删除。", "确认删除",
-          () => deleteCredential(credential), { danger: true }),
-      ),
-      "wrap-mobile",
-    ),
-  );
-  parent.append(section);
-}
-
-function renderSaveBar(parent, access, draft, label, onSave, { always = false } = {}) {
-  if (!always && !policyIsDirty(access, draft)) return;
-  const valid = policyIsValid(draft);
-  const bar = el("div", "save-bar");
-  const summary = accessSummary(policyPayload(draft));
-  appendText(bar, "span", "", valid ? `${summary} · 有未保存的更改` : `${summary} · 配置不完整`);
-  const actions = el("div", "bar-actions");
-  actions.append(
-    button("撤销更改", "ghost", () => onSave(null)),
-    Object.assign(
-      button("应用权限", "primary", () =>
-        confirmAction(
-          `更新「${label}」的权限`,
-          draft.mode === "full" ? "该凭据将可调用全部工具。" : `该凭据将启用 ${draft.capabilities.size} 项能力。`,
-          "确认应用",
-          () => onSave(draft),
-          { danger: draft.mode === "full" },
+  if (m.type === 'revoke') {
+    return h('div', { class: 'modal-backdrop', onClick: (e) => { if (e.target === e.currentTarget) { app.modal = null; render(); } } },
+      h('div', { class: 'modal-panel modal-sm', role: 'dialog', 'aria-modal': 'true' },
+        h('div', { class: 'modal-header' },
+          h('div', {},
+            h('h3', { class: 'modal-title' }, '吊销客户端授权'),
+            h('p', { class: 'modal-subtitle' }, '确认永久移除「' + m.client.label + '」（' + m.client.id + '）？已有访问令牌与刷新令牌将立即失效。')
+          )
         ),
+        h('div', { class: 'modal-footer' },
+          h('div', { class: 'modal-footer-right' },
+            h('button', { type: 'button', class: 'btn', onClick: () => { app.modal = null; render(); } }, '取消'),
+            h('button', {
+              type: 'button',
+              class: 'btn btn-danger',
+              disabled: m.submitting,
+              onClick: async () => {
+                m.submitting = true;
+                render();
+                try {
+                  if (m.client.kind === 'token') await mutate('/keys/' + encodeURIComponent(m.client.id), 'DELETE', {});
+                  else await mutate('/oauth', 'DELETE', { client_id: m.client.id });
+                  app.modal = null;
+                  toast('已吊销客户端「' + m.client.label + '」', 'success');
+                  await loadAll(true);
+                } catch (err) {
+                  m.submitting = false;
+                  toast(err.message, 'error');
+                  render();
+                }
+              }
+            }, m.submitting ? '吊销中...' : '确认吊销')
+          )
+        )
+      )
+    );
+  }
+
+  const isEdit = m.mode === 'edit';
+  const isOAuthCreate = m.mode === 'create-oauth';
+  const defaultRedirects = app.overview?.oauth?.default_redirects || {};
+
+  return h('div', { class: 'modal-backdrop', onClick: (e) => { if (e.target === e.currentTarget && !m.submitting) { app.modal = null; render(); } } },
+    h('div', { class: 'modal-panel', role: 'dialog', 'aria-modal': 'true' },
+      h('div', { class: 'modal-header' },
+        h('div', {},
+          h('h3', { class: 'modal-title' }, isEdit ? '客户端授权设置' : (isOAuthCreate ? '预建 OAuth 机密凭据' : '新建客户端令牌')),
+          h('p', { class: 'modal-subtitle' }, isEdit ? (m.client.label + ' · ' + m.client.id) : (isOAuthCreate ? '用于需手动填写 Client ID 与 Client Secret 的连接器' : '为手机、桌面客户端或 CLI 签发独立 Bearer 令牌'))
+        ),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-icon btn-sm', onClick: () => { app.modal = null; render(); } }, svgEl('close'))
       ),
-      { disabled: !valid },
+      h('form', {
+        onSubmit: async (e) => {
+          e.preventDefault();
+          if (!m.label.trim()) { toast('请填写客户端名称', 'error'); return; }
+          const err = validateAccessDraft(m);
+          if (err) { toast(err, 'error'); return; }
+
+          m.submitting = true;
+          render();
+          try {
+            const access = buildAccessPayload(m);
+            if (m.mode === 'create-token') {
+              const res = await mutate('/keys', 'POST', { name: m.label.trim(), access });
+              app.modal = { type: 'secret', kind: 'token', label: res.key.name, clientId: res.key.id, secret: res.token };
+              toast('客户端令牌已创建', 'success');
+            } else if (m.mode === 'create-oauth') {
+              const res = await mutate('/oauth', 'POST', {
+                provider: m.provider,
+                name: m.label.trim(),
+                redirect_uris: m.redirectUris.trim(),
+                access
+              });
+              app.modal = { type: 'secret', kind: 'oauth', label: res.client.name, clientId: res.client.client_id, secret: res.client_secret };
+              toast('OAuth 凭据已创建', 'success');
+            } else {
+              if (m.client.kind === 'token') {
+                await mutate('/keys/' + encodeURIComponent(m.client.id), 'PATCH', {
+                  name: m.label.trim(),
+                  enabled: m.enabled,
+                  access
+                });
+              } else {
+                const body = {
+                  client_id: m.client.id,
+                  name: m.label.trim(),
+                  enabled: m.enabled,
+                  access
+                };
+                if (m.client.managed && m.redirectUris.trim() !== (m.client.redirectUris || []).join(' ')) {
+                  body.redirect_uris = m.redirectUris.trim();
+                }
+                await mutate('/oauth', 'PATCH', body);
+              }
+              app.modal = null;
+              toast('权限已应用，立即生效', 'success');
+            }
+            await loadAll(true);
+          } catch (ex) {
+            m.submitting = false;
+            toast(ex.message, 'error');
+            render();
+          }
+        }
+      },
+        h('div', { class: 'modal-body' },
+          h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, '客户端名称'),
+            h('input', {
+              type: 'text',
+              class: 'input',
+              required: true,
+              maxlength: '60',
+              placeholder: '例如：小米手机、ChatGPT 工作区、Codex',
+              value: m.label,
+              onInput: (e) => { m.label = e.target.value; }
+            })
+          ),
+          isOAuthCreate ? h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, '应用类型'),
+            h('select', {
+              class: 'select',
+              onChange: (e) => {
+                m.provider = e.target.value;
+                m.redirectUris = (defaultRedirects[m.provider] || []).join(' ');
+                render();
+              }
+            },
+              [['gemini', 'Gemini 网页版'], ['chatgpt', 'ChatGPT'], ['claude', 'Claude']].map(([id, lbl]) =>
+                h('option', { value: id, selected: m.provider === id }, lbl)
+              )
+            )
+          ) : null,
+          (isOAuthCreate || (isEdit && m.client.kind === 'oauth' && m.client.managed)) ? h('div', { class: 'field' },
+            h('label', { class: 'field-label' }, '回调 URL（多个地址用空格分隔）'),
+            h('input', {
+              type: 'text',
+              class: 'input mono',
+              required: true,
+              placeholder: 'https://...',
+              value: m.redirectUris,
+              onInput: (e) => { m.redirectUris = e.target.value; }
+            })
+          ) : null,
+          renderPermissionFields(m)
+        ),
+        h('div', { class: 'modal-footer' },
+          h('div', { class: 'modal-footer-right' },
+            h('button', { type: 'button', class: 'btn', onClick: () => { app.modal = null; render(); } }, '取消'),
+            h('button', { type: 'submit', class: 'btn btn-primary', disabled: m.submitting }, m.submitting ? '保存中...' : (isEdit ? '保存授权' : '确认创建'))
+          )
+        )
+      )
+    )
+  );
+}
+
+function renderFolderPickerModal() {
+  const fp = app.folderPicker;
+  if (!fp) return null;
+  const selectedNames = [...fp.selected.values()].map(f => f.name || f.id);
+  const allListedChecked = fp.listed.length > 0 && fp.listed.every(f => fp.selected.has(f.id));
+
+  const addManual = () => {
+    const id = fp.manualInput.trim();
+    if (!id) return;
+    if (!fp.selected.has(id)) fp.selected.set(id, { id, name: '' });
+    fp.manualInput = '';
+    toast('已添加文件夹 ID', 'success');
+    render();
+  };
+
+  return h('div', { id: 'folder-dialog', class: 'modal-backdrop layer-top', onClick: (e) => { if (e.target === e.currentTarget) { app.folderPicker = null; render(); } } },
+    h('div', { class: 'modal-panel modal-md', role: 'dialog', 'aria-modal': 'true' },
+      h('div', { class: 'modal-header' },
+        h('div', {},
+          h('h3', { id: 'folder-title', class: 'modal-title' }, fp.title),
+          h('p', { class: 'modal-subtitle' }, '勾选允许访问的云盘文件夹（包含所选目录的全部子目录）')
+        ),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-icon btn-sm', onClick: () => { app.folderPicker = null; render(); } }, svgEl('close'))
+      ),
+      h('div', { class: 'modal-body' },
+        h('div', { class: 'folder-toolbar' },
+          h('p', { id: 'folder-path', class: 'folder-path truncate' }, fp.pathLabel),
+          h('div', { class: 'toolbar-group' },
+            fp.current !== '0' ? h('button', {
+              type: 'button',
+              class: 'btn btn-ghost btn-sm',
+              onClick: () => loadFolderList(fp.parents[fp.current]?.parent_id || '0')
+            }, svgEl('up'), h('span', {}, '上一级')) : null,
+            h('button', {
+              id: 'folder-select-all',
+              type: 'button',
+              class: 'btn btn-ghost btn-sm',
+              disabled: allListedChecked || fp.listed.length === 0,
+              onClick: () => {
+                for (const f of fp.listed) fp.selected.set(f.id, f);
+                render();
+              }
+            }, '全选'),
+            h('button', {
+              id: 'folder-select-none',
+              type: 'button',
+              class: 'btn btn-ghost btn-sm',
+              disabled: fp.selected.size === 0,
+              onClick: () => {
+                fp.selected.clear();
+                render();
+              }
+            }, '全不选')
+          )
+        ),
+        h('div', { id: 'folder-browser', class: 'folder-browser' },
+          fp.loading
+            ? h('div', { class: 'folder-row' }, h('span', { class: 'field-hint' }, '正在读取云盘目录...'))
+            : fp.error
+              ? h('div', { class: 'folder-row' }, h('span', { class: 'field-hint' }, fp.error + '；可在下方直接输入文件夹 ID'))
+              : fp.listed.length === 0
+                ? h('div', { class: 'folder-row' }, h('span', { class: 'field-hint' }, '当前目录下没有子文件夹'))
+                : fp.listed.map(folder => {
+                    const checked = fp.selected.has(folder.id);
+                    return h('div', { class: 'folder-row row' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked,
+                        'aria-label': '选择 ' + (folder.name || folder.id),
+                        onChange: (e) => {
+                          if (e.target.checked) fp.selected.set(folder.id, folder);
+                          else fp.selected.delete(folder.id);
+                          render();
+                        }
+                      }),
+                      svgEl('folder'),
+                      h('div', { class: 'folder-row-main' },
+                        h('button', {
+                          type: 'button',
+                          class: 'folder-open-btn truncate',
+                          title: '打开此子文件夹',
+                          onClick: () => loadFolderList(folder.id)
+                        }, folder.name || folder.id),
+                        h('code', { class: 'mono field-hint' }, folder.id)
+                      )
+                    );
+                  })
+        ),
+        h('div', { class: 'field' },
+          h('label', { class: 'field-label' }, '或直接输入文件夹 ID'),
+          h('div', { class: 'folder-manual' },
+            h('input', {
+              id: 'folder-manual',
+              type: 'text',
+              class: 'input mono',
+              placeholder: '输入 WPS 云盘文件夹 ID',
+              value: fp.manualInput,
+              onInput: (e) => { fp.manualInput = e.target.value; },
+              onKeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addManual(); } }
+            }),
+            h('button', { id: 'folder-manual-add', type: 'button', class: 'btn', onClick: addManual }, '添加')
+          )
+        )
+      ),
+      h('div', { class: 'modal-footer' },
+        h('span', { id: 'folder-selected', class: 'field-hint truncate' },
+          selectedNames.length
+            ? ('已选 ' + selectedNames.length + ' 个：' + selectedNames.slice(0, 3).join('、') + (selectedNames.length > 3 ? ' 等' : ''))
+            : '尚未选择'
+        ),
+        h('div', { class: 'modal-footer-right' },
+          h('button', { type: 'button', class: 'btn', onClick: () => { app.folderPicker = null; render(); } }, '取消'),
+          h('button', {
+            id: 'folder-confirm',
+            type: 'button',
+            class: 'btn btn-primary',
+            onClick: () => {
+              const out = [...fp.selected.values()];
+              const cb = fp.onConfirm;
+              app.folderPicker = null;
+              if (cb) cb(out);
+              render();
+            }
+          }, selectedNames.length ? ('确定（' + selectedNames.length + '）') : '确定')
+        )
+      )
+    )
+  );
+}
+
+function renderShell() {
+  const currentNav = ALL_TABS.find(t => t.id === app.tab) || ALL_TABS[0];
+  const mcpUrl = app.overview?.mcp_url || (location.origin + '/mcp');
+  const host = new URL(mcpUrl).host;
+  const kdocsOk = app.overview?.kdocs?.ok;
+  const clients = allClients();
+
+  let viewNode;
+  if (app.tab === 'wps') viewNode = renderWpsConnection();
+  else if (app.tab === 'clients') viewNode = renderClients();
+  else if (app.tab === 'guide') viewNode = renderGuide();
+  else if (app.tab === 'logs') viewNode = renderLogs();
+  else if (app.tab === 'settings') viewNode = renderSettings();
+  else viewNode = renderDashboard();
+
+  return h('div', { class: 'app-shell' },
+    h('div', { class: 'sidebar-backdrop' + (app.sidebarOpen ? ' open' : ''), onClick: () => { app.sidebarOpen = false; render(); } }),
+    h('aside', { class: 'sidebar' + (app.sidebarOpen ? ' open' : '') },
+      h('div', { class: 'sidebar-brand' },
+        h('div', { class: 'brand-identity', role: 'button', tabindex: '0', onClick: () => navigate('dashboard') },
+          h('span', { class: 'app-logo-mark' }, svgEl('brand')),
+          h('div', { class: 'truncate' },
+            h('div', { class: 'brand-title' }, 'WPS 云文档 MCP'),
+            h('div', { class: 'brand-sub mono truncate' }, host)
+          )
+        ),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-icon btn-sm mobile-menu-btn', 'aria-label': '关闭侧栏', onClick: () => { app.sidebarOpen = false; render(); } }, svgEl('close'))
+      ),
+      h('div', { class: 'sidebar-status' },
+        h('span', { class: 'status-dot ' + (kdocsOk ? 'on' : (kdocsOk === false ? 'off' : 'warn')) }),
+        h('span', { class: 'truncate' }, kdocsOk ? 'WPS 云文档已连接' : (kdocsOk === false ? 'WPS 需重新授权' : 'WPS 状态待检测'))
+      ),
+      h('nav', { class: 'sidebar-nav', 'aria-label': 'WPS MCP 导航' },
+        NAV_GROUPS.map(g => h('div', { class: 'nav-group' },
+          g.title ? h('div', { class: 'nav-group-title' }, g.title) : null,
+          g.items.map(item => h('button', {
+            type: 'button',
+            class: 'nav-item' + (app.tab === item.id ? ' active' : ''),
+            'aria-current': app.tab === item.id ? 'page' : null,
+            onClick: () => navigate(item.id)
+          },
+            svgEl(item.icon),
+            h('span', { class: 'nav-item-label truncate' }, item.label),
+            item.id === 'clients' && clients.length > 0 ? h('span', { class: 'nav-badge' }, String(clients.filter(c => c.enabled).length)) : null
+          ))
+        ))
+      ),
+      app.appearanceOpen ? h('div', { class: 'appearance-popover' },
+        h('div', { class: 'appearance-pop-head' },
+          h('span', {}, '外观设置'),
+          h('button', { type: 'button', class: 'btn btn-ghost btn-icon btn-sm', 'aria-label': '关闭外观设置', onClick: () => { app.appearanceOpen = false; render(); } }, svgEl('close'))
+        ),
+        h('div', { class: 'appearance-section' },
+          h('span', { class: 'appearance-label' }, '主题色'),
+          h('div', { class: 'swatch-row' },
+            ACCENT_PRESETS.map(p => h('button', {
+              type: 'button',
+              class: 'accent-swatch swatch-' + p.key + (app.accent === p.key ? ' on' : ''),
+              title: p.label,
+              'aria-label': p.label,
+              onClick: () => setAccent(p.key)
+            }, app.accent === p.key ? svgEl('check') : null))
+          )
+        ),
+        h('div', { class: 'appearance-row-switch' },
+          h('span', {}, '毛玻璃效果'),
+          h('button', { type: 'button', role: 'switch', class: 'switch', 'aria-checked': String(app.glass), 'aria-label': '毛玻璃效果', onClick: () => setGlass(!app.glass) })
+        )
+      ) : null,
+      h('div', { class: 'sidebar-footer' },
+        h('div', { class: 'footer-row' },
+          h('button', { type: 'button', class: 'nav-item footer-half', onClick: toggleTheme },
+            svgEl(app.theme === 'dark' ? 'sun' : 'moon'),
+            h('span', { class: 'nav-item-label truncate' }, app.theme === 'dark' ? '浅色' : '深色')
+          ),
+          h('button', { type: 'button', class: 'nav-item footer-half' + (app.appearanceOpen ? ' active' : ''), onClick: () => { app.appearanceOpen = !app.appearanceOpen; render(); } },
+            svgEl('palette'),
+            h('span', { class: 'nav-item-label truncate' }, '外观'),
+            h('span', { class: 'accent-dot' })
+          )
+        ),
+        h('button', {
+          type: 'button',
+          class: 'nav-item logout-btn',
+          onClick: async () => {
+            await fetch('/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+            location.assign('/admin');
+          }
+        }, svgEl('logout'), h('span', { class: 'nav-item-label truncate' }, '退出登录'))
+      )
     ),
-  );
-  bar.append(actions);
-  parent.append(bar);
-}
-
-function renderNewTab(parent, integration) {
-  const oauth = integration.kind === "oauth";
-  const card = el("section", "card");
-  const header = el("div", "card-header");
-  const title = el("div", "card-title");
-  appendText(title, "h2", "", oauth ? `新增 ${integration.label} 凭据` : "新增 API Key");
-  appendText(
-    title,
-    "span",
-    "muted",
-    oauth
-      ? "生成独立的 Client ID 与 Client Secret；默认只读，创建后可调整权限"
-      : "为一个应用或用途创建独立的 Key；默认只读，创建后可调整权限",
-  );
-  header.append(title);
-  const form = el("form", "card-body form");
-  const nameField = el("label", "field");
-  appendText(nameField, "span", "field-label", "名称（用途）");
-  const name = el("input", "text-input");
-  name.required = true;
-  name.maxLength = 60;
-  name.placeholder = oauth ? "例如：工作账号" : "例如：LobeHub";
-  nameField.append(name);
-  form.append(nameField);
-  let redirect;
-  if (oauth) {
-    const redirectField = el("label", "field");
-    appendText(redirectField, "span", "field-label", "回调 URL");
-    redirect = el("input", "text-input");
-    redirect.type = "text";
-    redirect.required = true;
-    redirect.spellcheck = false;
-    const defaults = state.overview.oauth.default_redirects[integration.id] || [];
-    redirect.value = defaults.join(" ");
-    if (!defaults.length) redirect.placeholder = "填写客户端实际提供的 HTTPS 回调 URL";
-    redirectField.append(redirect);
-    appendText(redirectField, "span", "field-hint", defaults.length
-      ? `${integration.label} 的默认回调地址；多个用空格分隔，创建后也可修改`
-      : `请填写 ${integration.label} 实际提供的回调地址，必须完全一致；多个用空格分隔，创建后也可修改`);
-    form.append(redirectField);
-  }
-  const actions = el("div", "form-actions");
-  const submit = el("button", "button button-primary", oauth ? "创建凭据" : "创建 Key");
-  submit.type = "submit";
-  actions.append(submit);
-  form.append(actions);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    const readOnly = { mode: "capabilities", capabilities: ["files.read"], read_scope: "all", read_folders: [], write_scope: "all", write_folders: [] };
-    try {
-      if (oauth) {
-        const result = await mutate("/oauth", "POST", {
-          provider: integration.id, name: name.value.trim(), redirect_uris: redirect.value, access: readOnly,
-        });
-        state.revealed.set(result.client.client_id, { kind: "secret", secret: result.client_secret });
-        state.tab = result.client.client_id;
-      } else {
-        const result = await mutate("/keys", "POST", { name: name.value.trim(), access: readOnly });
-        state.revealed.set(result.key.id, { kind: "token", secret: result.token });
-        state.tab = result.key.id;
-      }
-      await loadAll();
-      showStatus(oauth ? "凭据已创建" : "Key 已创建");
-    } catch (error) {
-      showStatus(error.message, true);
-      submit.disabled = false;
-    }
-  });
-  card.append(header, form);
-  parent.append(card);
-  window.setTimeout(() => name.focus(), 0);
-}
-
-function renderDefaultsTab(parent) {
-  const defaults = state.creds.defaults;
-  const key = "defaults";
-  if (!state.drafts.has(key)) state.drafts.set(key, { ...initialDraft(defaults.oauth_access), enabled: defaults.oauth_enabled });
-  const draft = state.drafts.get(key);
-  const { section, body } = group("新客户端", "只影响之后首次连接的客户端");
-  body.append(
-    row(
-      "登录后立即可用",
-      draft.enabled ? "新客户端完成网关密码登录后即可使用" : "新客户端默认停用，需在本页手动启用",
-      switchControl(draft.enabled, "新客户端立即可用", false, (checked) => {
-        draft.enabled = checked;
-        render();
-      }),
+    h('div', { class: 'main-column' },
+      h('header', { class: 'topbar' },
+        h('div', { class: 'topbar-left' },
+          h('button', { type: 'button', class: 'btn btn-ghost btn-icon btn-sm mobile-menu-btn', 'aria-label': '打开导航菜单', onClick: () => { app.sidebarOpen = true; render(); } }, svgEl('menu')),
+          h('h1', { class: 'topbar-title truncate' }, currentNav.label)
+        ),
+        h('div', { class: 'topbar-right' },
+          app.lastSync ? h('span', { class: 'sync-time num' }, fmtSec(app.lastSync)) : null,
+          h('button', { type: 'button', class: 'btn btn-sm', onClick: () => loadAll(false) }, svgEl('refresh'), h('span', {}, '刷新'))
+        )
+      ),
+      h('div', { class: 'content-scroll' },
+        h('main', { class: 'content-container' }, viewNode)
+      )
     ),
+    renderModal(),
+    renderFolderPickerModal()
   );
-  parent.append(section);
-  renderCapabilityControls(parent, "defaults", draft);
-  renderScopeControls(parent, "defaults", draft);
-  const dirty = policyIsDirty(defaults.oauth_access, draft) || draft.enabled !== defaults.oauth_enabled;
-  if (dirty) {
-    renderSaveBar(parent, defaults.oauth_access, draft, "新 OAuth 客户端默认", async (value) => {
-      if (value) {
-        await mutate("/defaults", "PUT", { oauth_access: policyPayload(value), oauth_enabled: value.enabled });
-        showStatus("默认权限已保存");
-      }
-      state.drafts.delete(key);
-      await loadAll();
-    }, { always: true });
-  }
-}
-
-function renderIntegration(view, integration) {
-  const known = ["connection", "new", "defaults", ...integration.credentials.map(({ id }) => id)];
-  if (!known.includes(state.tab)) state.tab = "connection";
-
-  const header = el("div", "page-header");
-  const text = el("div", "page-header-text");
-  appendText(text, "h2", "", integration.label);
-  appendText(text, "span", "muted", `${integration.kind === "oauth" ? "OAuth 授权" : "API Key"} · ${integration.credentials.length} 个凭据 · 权限按凭据单独管理`);
-  header.append(integrationAvatar(integration, true), text);
-  view.append(header);
-  renderTabs(view, integration);
-
-  const panel = el("div", "tab-panel");
-  panel.setAttribute("role", "tabpanel");
-  view.append(panel);
-  if (state.tab === "connection") return renderConnectionTab(panel, integration);
-  if (state.tab === "new") return renderNewTab(panel, integration);
-  if (state.tab === "defaults") {
-    appendText(panel, "div", "callout", "默认权限适用于所有自动注册（未使用预创建凭据）的 OAuth 客户端，包括 ChatGPT、Claude、Gemini 和其他客户端；只影响之后首次连接的客户端。");
-    return renderDefaultsTab(panel);
-  }
-  const credential = integration.credentials.find(({ id }) => id === state.tab);
-  const draft = draftFor(credential);
-  renderCredentialHeader(panel, integration, credential);
-  renderRevealed(panel, credential);
-  renderCredentialSettings(panel, credential);
-  renderCapabilityControls(panel, credential.id, draft);
-  renderScopeControls(panel, credential.id, draft);
-  renderDangerZone(panel, credential);
-  renderSaveBar(panel, credential.access, draft, credential.label, async (value) => {
-    if (value) await saveAccessPolicy(credential, value);
-    else {
-      state.drafts.delete(draftKey(credential));
-      render();
-    }
-  });
 }
 
 function render() {
-  renderNav();
-  renderSidebarStatus();
-  const view = elements.view;
-  view.replaceChildren();
-  view.classList.remove("integration-view");
-  const integration = currentIntegration();
-  if (integration) {
-    view.classList.add("integration-view");
-    elements.title.textContent = integration.label;
-    if (elements.desc) {
-      elements.desc.textContent = `${integration.kind === "oauth" ? "OAuth 2.1 客户端" : "Bearer API Key"} · 能力与读写目录范围控制`;
-    }
-    document.title = `${integration.label} · WPS MCP 管理`;
-    renderIntegration(view, integration);
-  } else if (state.view === "security") {
-    elements.title.textContent = "安全设置";
-    if (elements.desc) elements.desc.textContent = "网关管理密码与当前登录会话";
-    document.title = "安全设置 · WPS MCP 管理";
-    renderSecurity(view);
-  } else if (state.view === "audit") {
-    elements.title.textContent = "审计日志";
-    if (elements.desc) elements.desc.textContent = "MCP 工具调用与控制台管理操作记录";
-    document.title = "审计日志 · WPS MCP 管理";
-    renderAudit(view);
-  } else {
-    state.view = "overview";
-    elements.title.textContent = "概览";
-    if (elements.desc) elements.desc.textContent = "WPS 连接健康、凭据权限与调用审计";
-    document.title = "WPS MCP 管理";
-    renderOverview(view);
-  }
-  writeHash();
-}
-
-async function loadAll(showMessage = false) {
-  elements.refresh.disabled = true;
-  elements.refresh.querySelector("svg")?.classList.add("spin");
-  try {
-    const [session, overview, creds, audit] = await Promise.all([
-      request("/admin/api/session"),
-      request("/admin/api/overview"),
-      request("/admin/api/credentials"),
-      request(`/admin/api/audit?limit=${AUDIT_LIMIT}`),
-    ]);
-    state.csrf = session.csrf;
-    state.sessionExpiresAt = session.expires_at;
-    state.overview = overview;
-    state.creds = creds;
-    state.audit = audit.entries;
-    if (elements.syncTime) {
-      elements.syncTime.textContent = `同步于 ${new Intl.DateTimeFormat("zh-CN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(new Date())}`;
-    }
-    render();
-    if (showMessage) showStatus("状态已刷新");
-  } catch (error) {
-    if (error.message !== "authentication_required") showStatus("管理数据加载失败", true);
-  } finally {
-    elements.refresh.disabled = false;
-    elements.refresh.querySelector("svg")?.classList.remove("spin");
-  }
-}
-
-elements.navOverview.addEventListener("click", () => selectView("overview"));
-elements.navAudit.addEventListener("click", () => selectView("audit"));
-elements.navSecurity.addEventListener("click", () => selectView("security"));
-elements.themeToggle?.addEventListener("click", () => {
-  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  applyTheme(next, true);
-});
-// Cancel buttons are type="button" so Enter in a dialog field submits the
-// primary action instead of cancelling.
-for (const node of document.querySelectorAll("dialog [data-close]")) {
-  node.addEventListener("click", () => node.closest("dialog").close("cancel"));
-}
-elements.openSidebar.addEventListener("click", () => setSidebar(true));
-elements.closeSidebar.addEventListener("click", () => setSidebar(false));
-elements.scrim.addEventListener("click", () => setSidebar(false));
-window.addEventListener("hashchange", () => {
-  const { view, tab } = readHash();
-  if (view !== state.view || tab !== state.tab) selectView(view, tab);
-});
-elements.refresh.addEventListener("click", () => {
-  state.drafts.clear();
-  loadAll(true);
-});
-elements.logout.addEventListener("click", async () => {
-  await fetch("/admin/logout", { method: "POST", credentials: "same-origin" });
-  window.location.assign("/admin");
-});
-elements.confirmDialog.addEventListener("close", async () => {
-  const action = state.pendingAction;
-  const cancel = state.pendingCancel;
-  state.pendingAction = null;
-  state.pendingCancel = null;
-  if (elements.confirmDialog.returnValue !== "confirm" || !action) {
-    cancel?.();
+  const mount = document.getElementById('app');
+  if (!mount) return;
+  if (!app.overview || !app.creds) {
+    mount.replaceChildren();
     return;
   }
-  elements.confirmAction.disabled = true;
-  try {
-    await action();
-  } catch (error) {
-    cancel?.();
-    showStatus(error.message || "操作失败", true);
-  } finally {
-    elements.confirmAction.disabled = false;
-  }
-});
+  mount.replaceChildren(renderShell());
+}
 
-({ view: state.view, tab: state.tab } = readHash());
-loadAll();
+initAppearance();
+app.tab = readInitialTab();
+window.addEventListener('hashchange', () => {
+  const next = readInitialTab();
+  if (next !== app.tab) { app.tab = next; render(); }
+});
+loadAll(false);

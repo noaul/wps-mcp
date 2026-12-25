@@ -11,9 +11,18 @@ LobeHub / Codex / Cursor ─API Key─┤→ Nginx (HTTPS) → wps-mcp 容器 �
 - 只支持**个人** WPS 账号。企业 WPS 365 请走官方 [WPS365 CLI/MCP](https://github.com/wps365-open/cli)。
 - 网关不自己实现 Office 编辑，所有读写都由官方 kdocs-cli 完成。网关只负责远程接入、认证和安全控制。
 
+## 管理台界面预览（DaMail 统一视觉风格）
+
+采用与 **[Mail Hub MCP](https://github.com/noaul/cloud-mail-mcp)** 一致的 **DaMail** 悬浮毛玻璃圆角侧栏、圆角内容画布、8 种预设主题色（拂晓蓝、靛蓝、酱紫、品红、日暮橙、极光绿、明青、石板灰）、毛玻璃开关及浅色/深色主题切换：
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/console-dark.png">
-  <img alt="WPS MCP 管理控制台，示例数据" src="docs/screenshots/console-light.png">
+  <img alt="WPS MCP 管理控制台仪表盘预览" src="docs/screenshots/console-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/clients-dark.png">
+  <img alt="WPS MCP 客户端授权管理预览" src="docs/screenshots/clients-light.png">
 </picture>
 
 ## 能做什么
@@ -269,11 +278,12 @@ pytest
 
 ## 相关项目
 
-本项目是 **[MCP Suite](https://github.com/noaul/mcp-suite)** 自托管远程 MCP 网关合集的一部分：
+本项目是 **[MCP Suite](https://github.com/noaul/mcp-suite)** 自托管远程 MCP 网关合集的一部分（四套网关统一采用 Mail Hub MCP / DaMail 管理界面风格与 OAuth 2.1 免密直连体系）：
 
+- **[Mail Hub MCP](https://github.com/noaul/cloud-mail-mcp)** — Cloudflare Workers 统一邮箱 MCP + REST API 网关（自建邮箱 + 国内/海外 DaMail）
 - **[weknora-mcp](https://github.com/noaul/weknora-mcp)** — WeKnora 知识库 MCP 网关
 - **[wps-mcp](https://github.com/noaul/wps-mcp)**（本仓库）— 个人 WPS / 金山文档远程 MCP 网关
-- **[Mail Hub MCP](https://github.com/noaul/cloud-mail-mcp)** — Cloudflare Workers 邮箱 MCP + REST API 网关
+- **[imgbed-mcp](https://github.com/noaul/imgbed-mcp)** — CloudFlare-ImgBed 图床远程 MCP 网关
 
 ## License
 

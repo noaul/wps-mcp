@@ -496,11 +496,10 @@ def _redirects(value) -> list[str]:
 
 
 _BRAND_SVG = (
-    "<svg viewBox='0 0 36 36' fill='none' aria-hidden='true'>"
-    "<rect width='36' height='36' rx='9' fill='currentColor'/>"
-    "<path d='M11 9.5h9.5L25 14v12.5a1.5 1.5 0 0 1-1.5 1.5H11a1.5 1.5 0 0 1-1.5-1.5V11A1.5 1.5 0 0 1 11 9.5z' "
-    "stroke='#ffffff' stroke-width='2' stroke-linejoin='round'/>"
-    "<path d='M20 9.5V14.5h5M13.5 19h9M13.5 23h6' stroke='#ffffff' stroke-width='2' "
+    "<svg viewBox='0 0 24 24' fill='none' aria-hidden='true'>"
+    "<path d='M7 4.5h6.8L18.5 9.2v10.3a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 7 4.5z' "
+    "stroke='currentColor' stroke-width='2' stroke-linejoin='round'/>"
+    "<path d='M13.5 4.5V9.5h5M8.5 13.5h7M8.5 17h4.5' stroke='currentColor' stroke-width='2' "
     "stroke-linecap='round' stroke-linejoin='round'/>"
     "</svg>"
 )
@@ -512,14 +511,14 @@ def _login_form(error: str | None = None) -> str:
         "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         "<meta name='color-scheme' content='light dark'>"
-        "<title>登录 · WPS MCP 管理</title><link rel='stylesheet' href='/admin/assets/app.css?v=" + _asset_version() + "'></head>"
+        "<title>登录 · WPS MCP 管理台</title><link rel='stylesheet' href='/admin/assets/app.css?v=" + _asset_version() + "'></head>"
         "<body class='login-page'><form class='login-card' method='post' action='/admin'>"
-        "<div class='brand'><span class='brand-mark wps' aria-hidden='true'>" + _BRAND_SVG + "</span><span class='brand-text'>"
-        "<strong>WPS 云文档</strong><span>MCP 管理控制台</span></span></div>"
+        "<div class='login-brand'><span class='app-logo-mark lg' aria-hidden='true'>" + _BRAND_SVG + "</span><span class='brand-text'>"
+        "<strong>WPS 云文档 MCP</strong><span>统一管理控制台</span></span></div>"
         "<h1>登录管理控制台</h1>" + err +
         "<label class='field'><span class='field-label'>网关密码</span>"
-        "<input class='text-input' type='password' name='password' autofocus required autocomplete='current-password'></label>"
-        "<button class='button button-primary' type='submit'>登录</button>"
-        "<span class='muted'>与 ChatGPT、Claude 等客户端授权时使用的网关密码相同</span>"
+        "<input class='input' type='password' name='password' placeholder='输入管理员网关密码' autofocus required autocomplete='current-password'></label>"
+        "<button class='btn btn-primary login-submit' type='submit'>进入管理台</button>"
+        "<span class='login-hint'>与 ChatGPT、Claude、Gemini 等客户端 OAuth 2.1 免密登录授权使用的网关密码一致</span>"
         "</form><p class='login-footnote'>独立管理控制台 · 仅向已授权管理员开放</p></body></html>"
     )
